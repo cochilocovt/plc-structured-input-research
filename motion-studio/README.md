@@ -2,6 +2,8 @@
 
 A browser-based authoring and review tool for **digital, sequential motion charts**. No JSON editing, build step, account integration, or controller connection is required for the offline edition. Open `index.html` in a modern desktop browser, or host the three static assets privately. The provided station is fictional.
 
+[Documentation index](../docs/README.md) · [Architecture](../docs/ARCHITECTURE.md) · [Decisions](../docs/DECISIONS.md) · [Verification](../docs/VERIFICATION.md) · [Codex handoff](../docs/CODEX-HANDOFF.md)
+
 ## Operator workflow
 
 1. **Draw the motion graph.** Columns are consecutive steps; rows are symbolic outputs. Click cells to indicate what is on. Add, reorder or remove steps, and open **Configure signals** for additional symbolic output and feedback names.
