@@ -33,3 +33,5 @@ Run `node test.js` from this directory with Node 18 or newer. The sample model p
 | Machine readiness | Separately reviewed I/O binding, device models, firmware, task scheduling, retained state, faults, recovery and site acceptance. Dedicated safety engineering outside this generator. | Controls-engineer signoff, supervised hardware-in-the-loop/FAT as appropriate, controlled commissioning and no automatic download. |
 
 **Release boundary:** delivery covers motion-graph authoring, local emulation, and review exports for single sequential digital flows. It does not supply a production Rockwell or KEYENCE import package, generate safety logic, or verify physical actuator timing. Neither vendor IDE has been used to verify this release. The existing VEEMAP Excel template has not been imported or analyzed for this tool.
+
+For offline fixtures and the vendor evidence procedure, see the [native import acceptance kit](native-validation/README.md).
