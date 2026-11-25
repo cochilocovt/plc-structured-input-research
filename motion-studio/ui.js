@@ -66,9 +66,35 @@ function edit(){
     for(const k of graph[kind]){
       const b=el('button',k+' ×');b.type='button';b.setAttribute('aria-label','Remove '+k);
       b.disabled=(kind==='tracks'&&graph.tracks.length===1)||graph.steps.some(s=>kind==='tracks'?s.on.includes(k):s.wait===k);
-      b.onclick=()=>commit(g=>{g[kind]=g[kind].filter(x=>x!==k);});
+      b.onclick=()=>commit(g=>{g[kind]=g[kind].filter(x=>x!==k);g.feedback=g.feedback.filter(f=>f.sensor!==k&&f.source!==k);});
       target.append(b);
     }
+  }
+  const model=$('sensor-model');model.replaceChildren();
+  if(!graph.sensors.length)model.append(el('p','Add a feedback signal in the motion graph to configure its response.','meta'));
+  for(const sensor of graph.sensors){
+    const row=el('div',undefined,'sensor-row'), name=names(sensor);
+    const f=graph.feedback.find(f=>f.sensor===sensor);
+    const source=el('select'), count=el('input');
+    source.setAttribute('aria-label',name+' response');
+    source.replaceChildren(new Option('No response',''),new Option('External pulse','@pulse'),
+      ...graph.tracks.map(k=>new Option('Driven by '+names(k),k)));
+    source.value=f?(f.source??'@pulse'):'';
+    count.type='number';count.min='1';count.max=f?.source===null?'825':'100';count.step='1';
+    count.value=f?.scans??2;count.disabled=!f;
+    count.setAttribute('aria-label',name+(f?.source===null?' pulse scan':' response delay'));
+    count.setAttribute('aria-describedby','sensor-help');
+    const update=(value,ticks)=>commit(g=>{
+      g.feedback=g.feedback.filter(x=>x.sensor!==sensor);
+      if(value)g.feedback.push({sensor,source:value==='@pulse'?null:value,scans:ticks});
+    });
+    source.onchange=()=>{const value=source.value;update(value,f&&((f.source===null)===(value==='@pulse'))?f.scans:2);};
+    count.onchange=()=>{
+      if(!count.value||!count.checkValidity()){$('message').textContent='Choose a whole replay scan between 1 and '+count.max+'.';count.value=f.scans;return;}
+      update(source.value,count.valueAsNumber);
+    };
+    const sourceLabel=el('label','Response'),countLabel=el('label',f?.source===null?'Pulse at scan':'Delay (scans)');
+    sourceLabel.append(source);countLabel.append(count);row.append(el('strong',name),sourceLabel,countLabel);model.append(row);
   }
   const fault=$('fault-target'), was=fault.value;
   fault.replaceChildren(...graph.sensors.map(k=>new Option(names(k),k)));
@@ -86,13 +112,21 @@ function show(){
   for(const [k,v] of Object.entries(values)){
     const p=el('span',k+': ','pill');p.append(el('strong',v));status.append(p);
   }
-  $('chart').querySelectorAll('[data-step]').forEach(x=>x.classList.toggle('scan-active',x.dataset.step===t.step));
-  $('replay-note').textContent=t.step==='Fault'?(t.inputs.Trip?'Simulated trip won.':t.before==='Fault'?'Fault remains latched.':'Feedback did not rise before the timeout.')+' Both outputs are off in this model.':
-    'Graph, emitted ST subset and neutral ladder agree for this scan. '+(scan===replay.trace.length-1?replay.stop+'.':'');
+  const highlight=t.step==='Fault'?t.before:t.step;
+  $('chart').querySelectorAll('[data-step]').forEach(x=>x.classList.toggle('scan-active',x.dataset.step===highlight));
+  $('replay-note').textContent=t.step==='Fault'?(t.explanation??'Fault remains latched.')+' Outputs are off in this model.':
+    'Graph, emitted ST subset and neutral ladder agree for this scan.';
   $('replay-note').classList.toggle('fault',t.step==='Fault');
 }
 function resetReplay(){
-  stop();scan=0;$('fault-target-label').hidden=!['missing','stale'].includes($('scenario').value);replay=M.simulate(graph,$('scenario').value,$('fault-target').value);$('scrub').max=replay.trace.length-1;show();
+  stop();scan=0;$('fault-target-label').hidden=!['missing','stale'].includes($('scenario').value);
+  replay=M.simulate(graph,$('scenario').value,$('fault-target').value);
+  const final=replay.trace.at(-1), result=$('replay-result'), end=$('replay-end');
+  result.textContent=replay.outcome==='fault'?'Fault at scan '+(final.tick+1)+': '+final.explanation:
+    replay.stop+' · '+replay.trace.length+' scans';
+  result.className=replay.outcome==='complete'?'result-good':'result-bad';
+  end.textContent=replay.outcome==='fault'?'Inspect fault':'Inspect result';
+  $('scrub').max=replay.trace.length-1;show();
 }
 function refresh(){
   $('message').textContent='';chart();edit();rungs=M.compile(graph);$('st').textContent=M.emitST(rungs);
@@ -124,6 +158,7 @@ $('add').onclick=()=>commit(g=>{
 $('remove').onclick=()=>commit(g=>{g.steps.splice(selected,1);});
 function move(by){commit(g=>{const to=selected+by;[g.steps[selected],g.steps[to]]=[g.steps[to],g.steps[selected]];selected=to;});}
 $('left').onclick=()=>move(-1);$('right').onclick=()=>move(1);
+$('replay-end').onclick=()=>{stop();scan=replay.trace.length-1;show();};
 $('scenario').onchange=resetReplay;$('fault-target').onchange=resetReplay;
 for(const [form,field,kind] of [['output-form','out-name','tracks'],['feedback-form','feedback-name','sensors']]){
   $(form).onsubmit=e=>{e.preventDefault();const k=$(field).value.trim();commit(g=>g[kind].push(k));if(graph[kind].includes(k))$(field).value='';};
@@ -155,7 +190,7 @@ $('open').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
   const f=$('file').files[0];if(!f)return;
   try{
-    if(f.size>50000)throw Error('Graph is too large for this prototype.');
+    if(f.size>50000)throw Error('Graph file exceeds the 50 KB import limit.');
     const loaded=M.validate(JSON.parse(await f.text()));remember();graph=loaded;selected=0;refresh();
   }catch(e){$('message').textContent='Import rejected: '+e.message;}
   finally{$('file').value='';}

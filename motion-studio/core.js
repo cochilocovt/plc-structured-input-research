@@ -8,14 +8,21 @@
     'time','true','false','if','then','else','elsif','endif','and','or','not','xor','var','endvar',
     'bool','int','dint','real','byte','word','dword','program','function','functionblock','case','for','while','repeat','return','mod','div','array','of']);
   const copy = x => JSON.parse(JSON.stringify(x));
-  const demo = {schema:'motion-studio/v1', tickMs:100, tracks:['Belt','InspectLamp'], sensors:['PartPresent','InspectDone'], steps:[
+  const demo = {schema:'motion-studio/v2', tickMs:100, tracks:['Belt','InspectLamp'], sensors:['PartPresent','InspectDone'], feedback:[
+    {sensor:'PartPresent',source:'Belt',scans:2},{sensor:'InspectDone',source:'InspectLamp',scans:2}
+  ], steps:[
     {id:'S01', label:'Feed part', on:['Belt'], wait:'PartPresent', ticks:8},
     {id:'S02', label:'Settle', on:[], wait:'time', ticks:3},
     {id:'S03', label:'Inspect', on:['InspectLamp'], wait:'InspectDone', ticks:7},
     {id:'S04', label:'Release', on:['Belt'], wait:'time', ticks:3},
   ]};
   function validate(p) {
-    if (!p || Object.keys(p).sort().join() !== 'schema,sensors,steps,tickMs,tracks' ||
+    if (p?.schema==='motion-studio/v1' && Object.keys(p).sort().join()==='schema,sensors,steps,tickMs,tracks') {
+      // Only recognize a matching built-in graph; imported custom links are never guessed.
+      const builtIn=['tracks','sensors','steps'].every(k=>JSON.stringify(p[k])===JSON.stringify(demo[k]));
+      p={...p,schema:demo.schema,feedback:builtIn?copy(demo.feedback):[]};
+    }
+    if (!p || Object.keys(p).sort().join() !== 'feedback,schema,sensors,steps,tickMs,tracks' ||
       p.schema !== demo.schema || !Number.isInteger(p.tickMs) || p.tickMs < 10 ||
       p.tickMs > 1000 || !Array.isArray(p.steps) || p.steps.length < 1 || p.steps.length > 8)
       throw Error('Use one to eight steps and a scan period of 10–1000 ms.');
@@ -26,6 +33,15 @@
       if(typeof k!=='string'||!symbol.test(k)||reserved.has(k.toLowerCase())||/^prev/i.test(k)||signals.has(k.toLowerCase()))
         throw Error('Use unique signal names: a letter first, then letters or numbers. Reserved names are not allowed.');
       signals.add(k.toLowerCase());
+    }
+    if(!Array.isArray(p.feedback)||p.feedback.length>p.sensors.length)throw Error('Invalid replay feedback setup.');
+    const configured=new Set();
+    for(const f of p.feedback){
+      if(!f || Object.keys(f).sort().join()!=='scans,sensor,source' || !p.sensors.includes(f.sensor)
+        || configured.has(f.sensor) || (f.source!==null && !p.tracks.includes(f.source))
+        || !Number.isInteger(f.scans) || f.scans<1 || f.scans>(f.source===null?825:100))
+        throw Error('Each simulated sensor needs one valid source and scan count.');
+      configured.add(f.sensor);
     }
     const ids = new Set();
     for (const s of p.steps) {
@@ -158,6 +174,8 @@
     const p=validate(raw), ladder=compile(p), program=readST(emitST(ladder));
     let g=initial(p), l=initialLadder(p), st=initialLadder(p);
     const faultSensor=p.sensors.includes(inject)?inject:p.sensors[0];
+    const setup=new Map(p.feedback.map(f=>[f.sensor,f]));
+    const onScans=new Map(p.tracks.map(k=>[k,0]));
     const trace=[];
     for(let tick=0;tick<825;tick++) {
       const before=observe(p,g.step,g.age);
@@ -165,20 +183,42 @@
       const i={Start:tick===0||(scenario==='reset'&&tick===4),
         Trip:(scenario==='trip'||scenario==='reset')&&tick===2,
         Reset:scenario==='reset'&&tick===3};
+      const prior=g.previous;
+      for(const output of p.tracks)onScans.set(output,before[output]?onScans.get(output)+1:0);
+      const linked=step && setup.get(step.wait);
       for(const sensor of p.sensors){
-        const auto = step?.wait===sensor && g.age===Math.min(1,step.ticks-1);
+        const f=setup.get(sensor);
+        const value=!!f && (f.source===null ? tick+1===f.scans : onScans.get(f.source)>=f.scans);
         i[sensor]=sensor===faultSensor && scenario==='stale' ? true :
-          sensor===faultSensor && scenario==='missing' ? false : auto;
+          sensor===faultSensor && scenario==='missing' ? false : value;
       }
       g=stepGraph(p,g,i); l=stepLadder(p,ladder,l,i);st=stepST(p,program,st,i);
       const result=observe(p,g.step,g.age);
       if(JSON.stringify(result)!==JSON.stringify(observe(p,l.Step,l.Age))||
          JSON.stringify(result)!==JSON.stringify(observe(p,st.Step,st.Age))||
          p.tracks.some(k=>l[k]!==result[k]||st[k]!==result[k]))throw Error('Backend disagreement at scan '+tick);
-      trace.push({tick, ms:(tick+1)*p.tickMs,before:before.step, ...result, inputs:i});
-      if((g.step===-1&&scenario!=='reset')||(tick>4&&g.step===0))return {trace,stop:'Completed replay'};
+      let explanation=null;
+      if(i.Trip) explanation='Simulated trip input was sampled high.';
+      else if(g.step===-1 && step) {
+        const sensor=step.wait;
+        const prefix=step.label+' ('+step.id+'): '+sensor+' did not produce a fresh rising edge. ';
+        let why;
+        if(sensor===faultSensor&&scenario==='missing')why='The scenario forced it low.';
+        else if(sensor===faultSensor&&scenario==='stale')why='The scenario held it high before this step.';
+        else if(!linked)why='There is no sensor response or external pulse configured.';
+        else if(i[sensor]&&prior[sensor])why='It was already high; the PLC must sample a low before another rise.';
+        else if(linked.source===null)why='The external pulse is set for scan '+linked.scans+'; it did not arrive during the wait.';
+        else if(!trace.some(x=>x.step===step.id&&x[linked.source])&&!before[linked.source])
+          why=linked.source+' was never commanded on in this step.';
+        else why=linked.source+' was on for '+onScans.get(linked.source)+' consecutive scan(s) at timeout; '+linked.scans+' required.';
+        explanation=prefix+why;
+      }
+      trace.push({tick, ms:(tick+1)*p.tickMs,before:before.step, ...result, inputs:i, explanation});
+      const pendingReset=scenario==='reset'&&tick<4;
+      if(!pendingReset && g.step===-1)return {trace,outcome:'fault',stop:'Replay stopped on a fault'};
+      if(!pendingReset && g.step===0)return {trace,outcome:'complete',stop:'Cycle completed in the model'};
     }
-    return {trace,stop:'Stopped at the 825-scan preview limit'};
+    return {trace,outcome:'limit',stop:'Stopped at the 825-scan replay limit'};
   }
   const api={validate,compile,emitST,condText,literal,readST,initial,stepGraph,initialLadder,stepLadder,stepST,observe,simulate,demo};
   if(typeof module!=='undefined')module.exports=api;else root.Motion=api;
