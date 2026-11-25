@@ -4,6 +4,8 @@
 
 **Executable follow-up:** [Contract-to-code pilot](pilot/README.md). The v1 contract now drives generation and an offline compiled check; vendor runs are still pending.
 
+**Graph-first engineering tool:** [Motion Studio](motion-studio/README.md) adds a motion-chart editor, fault replay, and automatically regenerated ST and neutral ladder views.
+
 ## Why this is worth building
 
 There are three different jobs hiding in “use ST as input”:
