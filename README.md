@@ -2,6 +2,8 @@
 
 **Research decision, 25 November 2026:** Use Structured Text (ST) as a reference when an engineer already has approved logic. For greenfield work, use an engineer-approved, structured behavior contract as the source of truth. Generate a small portable ST subset from that contract; adapt and verify it separately in each vendor toolchain. The contract can look like a motion chart or transition table to the engineer and serialize to JSON for the tools. Engineers do not need to write JSON or implement the PLC program first.
 
+**Executable follow-up:** [Contract-to-code pilot](pilot/README.md). The v1 contract now drives generation and an offline compiled check; vendor runs are still pending.
+
 ## Why this is worth building
 
 There are three different jobs hiding in “use ST as input”:
