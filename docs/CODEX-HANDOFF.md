@@ -2,6 +2,10 @@
 
 Open the private repository `cochilocovt/plc-structured-input-research` at current `main`. Use the [verification runbook](VERIFICATION.md) for the current gate results and keep new evidence in this repository.
 
+## Copy into Codex
+
+> In this repo, continue Motion Studio as a graph-first product for VEEMAP. Read `AGENTS.md` and `docs/CODEX-HANDOFF.md`. Take the first unverified release gate as the next task, run the documented checks, and update the evidence and decision record. Keep ST and ladder editable and do not connect to live equipment or touch AC12/AS12.
+
 ## Current state
 
 - **KEYENCE:** KV STUDIO 12.41 / KV-8000 converted and reopened the synthetic fixture. All 27 simulator observations matched. The graph editor can export the KV list and device map. [KEYENCE workflow](../motion-studio/native-validation/keyence/README.md)
@@ -11,7 +15,7 @@ Open the private repository `cochilocovt/plc-structured-input-research` at curre
 
 > Take over Motion Studio as a product for VEEMAP controls engineers, not a one-off demo. The target workflow is **draw a motion graph → define explicit transitions → replay faults → get readable ST and editable native ladder → verify on the exact vendor profile**. Keep the UI graph-first. Work only in this repository, not AC12/AS12.
 >
-> Read `AGENTS.md`, `docs/README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/VERIFICATION.md` and `motion-studio/native-validation/README.md`. Inspect the source and run both Node checks before editing. Treat the frozen expectations as independent acceptance criteria; do not regenerate them to match code.
+> Read `AGENTS.md`, `docs/README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/VERIFICATION.md` and `motion-studio/native-validation/README.md`. Inspect the source and run the Node checks listed in the verification runbook before editing. Treat the frozen expectations as independent acceptance criteria; do not regenerate them to match code.
 >
 > First tackle the Rockwell native ladder gate. Identify whether a version-pinned Studio 5000 / compatible Echo setup and a blank native routine export are actually available. Do not assume any CPU, firmware, license or vendor support. With an authorized blank native export, implement a minimal adapter from the existing ordered neutral rungs and prove offline import, Studio 5000 verification, and a normalized native re-export. Then capture the five fixture cases in Echo, exactly one measured routine execution per vector, and run the independent comparator. Keep the adapter separate from the generator and label any output unverified until the corresponding gates really pass.
 >
@@ -29,6 +33,12 @@ Open the private repository `cochilocovt/plc-structured-input-research` at curre
 | **Emulation maturity** | Add deterministic test cases for delays and jitter, conflicting/bouncing feedback, and restart policy. Separate commanded and actual virtual device state. Add independent tests and present counterexamples by step/scan. |
 | **Expanded sequences** | Add reviewed semantics and schema changes for branches, station coordination and modes; ship only after unsupported cases are rejected and existing projects migrate. |
 
+
+## Workbook fit check when an approved sample is available
+
+Use one sanitized cycle before designing an importer. Keep the sheet, row and column identifiers. With a controls engineer, classify rows as command, feedback, desired state, measured state or annotation. Classify columns as event boundaries, elapsed time or sequence order. Record unresolved timing and transition rules instead of filling them in. A synthetic check is a device that stays extended after a command pulse ends: the held position must not become a continuously energized output in the graph.
+
+Deliver one reviewed graph for the same cycle and a short list of workbook meanings it cannot represent. Compare authoring and review time and count the clarifications the same engineer needed. No VEEMAP workbook has been inspected for Motion Studio; do not claim compatibility before this check.
 
 ## Acceptance case for a future target-specific ST export
 
