@@ -16,6 +16,8 @@ node check.js compare captured.csv
 
 ## First run: Studio 5000 and Logix Echo
 
+Use the [Rockwell baseline export checklist](ROCKWELL-BASELINE.md) to collect the instruction and branch forms in one offline workstation session.
+
 1. Use two blank, version-pinned projects for one compatible CPU profile. No physical I/O mapping, safety routines, or live controller. In one, create and export a known-good ladder routine using offline IDE tools. Record the CPU profile and IDE build. Re-import that exact export first as a baseline. Rockwell documents [L5X rung and routine import/export](https://www.rockwellautomation.com/en-us/docs/studio-5000-logix-designer/38-01/contents-ditamap/studio-5000-logix-designer/import-and-export.html).
 2. In the second, import the candidate ladder component and verify/compile in Studio 5000. Save import warnings, tag mappings, and a fresh native re-export. Compare rung order, branch structure, instructions and operands, and tag types/scopes; do not use byte-for-byte XML equality to judge semantics.
 3. Run in a compatible [Logix Echo emulator](https://literature.rockwellautomation.com/idc/groups/literature/documents/gr/9310-gr001_-en-p.pdf). Stage all four input tags together before execution. Use an independently observed counter that increments on **every** invocation of the routine under test, not the request number. Verify one execution per vector with a dry run before collecting evidence; an extra or missing execution can hide a timer or edge defect. Each case must start with `Step`, `Age`, all remembered bits, and the execution counter at zero. Sample inputs and outputs after each execution. The 100 ms field is a nominal setting; this acceptance contract is scan-based.
