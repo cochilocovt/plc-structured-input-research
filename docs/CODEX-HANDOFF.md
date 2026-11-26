@@ -29,4 +29,11 @@ Open the private repository `cochilocovt/plc-structured-input-research` at curre
 | **Emulation maturity** | Add deterministic test cases for delays and jitter, conflicting/bouncing feedback, and restart policy. Separate commanded and actual virtual device state. Add independent tests and present counterexamples by step/scan. |
 | **Expanded sequences** | Add reviewed semantics and schema changes for branches, station coordination and modes; ship only after unsupported cases are rejected and existing projects migrate. |
 
+
+## Acceptance case for a future target-specific ST export
+
+The current ST download is a review body, not a buildable vendor project. For an identifier check, make a one-step graph with a 100 ms scan, no sensors, a two-scan time wait, and all three outputs `To`, `Do`, and `Exit` on. From idle, pulse Start on the first scan. The graph, neutral ladder and local ST reader agree (all three outputs on for the first two scans, off on the third), and the body emits those assignment targets verbatim. CODESYS documents [identifier rules](https://content.helpme-codesys.com/en/CODESYS%20Development%20System/_cds_rules.html), [`TO` and `DO` in FOR](https://content.helpme-codesys.com/en/CODESYS%20Development%20System/_cds_st_instruction_for.html) and [`EXIT`](https://content.helpme-codesys.com/en/CODESYS%20Development%20System/_cds_st_instruction_exit.html). No CODESYS build was run.
+
+If adding this target, pin the IDE and device profile, use a complete offline program with explicit declarations and startup, and run this case plus the five frozen cases with counted invocations. Handle reserved identifiers at the target boundary. Preserve existing saved graphs and emit a readable mapping for any renamed symbols; check case-insensitive collisions with each other and with internal names. Keep native compilation, simulator capture and local equivalence results separate. This does not change the Rockwell priority or the KEYENCE ladder evidence.
+
 The current app uses synthetic Boolean signals and checked scan semantics. Neither private hosting nor local equivalence is evidence of real-machine readiness. Keep unknowns visible and never import proprietary production logic into the test suite.
