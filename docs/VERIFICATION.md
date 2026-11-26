@@ -20,7 +20,8 @@ python3 -B -m unittest discover -s pilot -v
 | Frozen import acceptance cases | 27 expected observations across 5 cases passed against the three local paths | Import acceptance, vendor compiler success or any actual vendor capture |
 | Browser verification | Base example completed in 11 scans. Removing Belt in Feed part faults on scan 9; fault jump highlights that step. Undo restores completion; external pulse configuration persisted over reload. | Comprehensive browser/phone compatibility or safety acceptance |
 | Counter research | 4,680 sequences and 18,056 observations matched handwritten Python and compiled C shadow; 5 policy mutations detected. | Execution of generated counter ST or benefit over prose |
-| Vendor-native compile or capture | **Not run** | No claim of Rockwell or KEYENCE compatibility |
+| KEYENCE native conversion and simulator | **Passed for the synthetic fixture** in KV STUDIO 12.41 / KV-8000. The editable ladder reopened and reconverted; 27 measured scans matched across five cases. See [KEYENCE evidence](#keyence-evidence). | Physical PLC behavior, other versions or CPUs, or custom graphs |
+| Rockwell native verification | **Blocked** for Studio 5000 import and verification, and for Logix Echo capture. See [Rockwell evidence](#rockwell-evidence). | Native import, compilation, or simulator parity on Rockwell |
 
 Counts describe different test sets; do not add them together as independent coverage. Persist the first mismatch and input needed to reproduce it.
 
@@ -59,7 +60,7 @@ See the [KEYENCE procedure](../motion-studio/native-validation/keyence/README.md
 ## Release gates
 
 1. **Offline logic:** test against frozen expectations, run browser QA, verify imports and migration, record the exact source revision and runtime checks. For authoring changes include happy path, failure path, undo and reload evidence.
-2. **Vendor component:** obtain a blank native baseline from the exact CPU/IDE profile and round-trip it first. Import and verify the native candidate, normalize its native re-export, check tag scopes/types and rung order. Follow the [Rockwell blank-project procedure](../motion-studio/native-validation/rockwell/README.md) for the first vendor profile.
+2. **Vendor component:** start with a clean offline project on the exact CPU/IDE profile and verify that the transferred ladder is editable, with the expected tag or device types and rung order. For [KEYENCE](../motion-studio/native-validation/keyence/README.md), insert the list, convert, save, reopen and reconvert. For [Rockwell](../motion-studio/native-validation/rockwell/README.md), first round-trip a blank native baseline, then import and verify the candidate and normalize its native re-export.
 3. **Vendor emulator:** record an independent counted execution and capture per input snapshot. Compare the capture to the fixture, not to another export of the expected CSV. Include software and firmware profile, import and verification logs, candidate and fixture revisions, capture and result. Repeat for every advertised vendor profile. If access, version, entitlement, or scan instrumentation is missing, mark that gate **blocked**.
 4. **Machine release:** separate work. Requires qualified controls review, approved I/O mapping and restart/retention semantics, machine acceptance and dedicated safety engineering. Passing the preceding gates does not authorize deployment or certify the machine.
 
