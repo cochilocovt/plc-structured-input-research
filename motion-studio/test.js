@@ -21,6 +21,32 @@ for(const scenario of ['stale','missing','trip']){
   assert.equal(x.step,'Fault');assert.equal(x.Belt,false);assert.equal(x.InspectLamp,false);
 }
 assert.equal(M.simulate(demo,'reset').trace.at(-1).step,'Idle');
+
+// A valid short cycle may finish before a fixed scan-3 trip. Test both time
+// and early linked feedback, including the exact inputs sampled on every scan.
+const oneScan={schema:demo.schema,tickMs:100,tracks:['Lamp'],sensors:[],feedback:[],
+  steps:[{id:'S01',label:'One scan hold',on:['Lamp'],wait:'time',ticks:1}]};
+const earlyAck={...oneScan,sensors:['Ack'],feedback:[{sensor:'Ack',source:'Lamp',scans:1}],
+  steps:[{...oneScan.steps[0],wait:'Ack',ticks:3}]};
+for(const p of [oneScan,earlyAck,demo]){
+  const track=p.tracks[0];
+  const summary=({trace})=>trace.map(x=>[x.before,x.step,x.inputs.Start,x.inputs.Trip,x.inputs.Reset,(x.outputs??x)[track]]);
+  const enter=['Idle','S01',true,false,false,true];
+  const interrupted=['S01','Fault',false,true,false,false];
+  const resetRow=['Fault','Idle',false,false,true,false];
+  const finish=['S01','Idle',false,false,false,false];
+  const trip=M.simulate(p,'trip'), restart=M.simulate(p,'reset');
+  assert.equal(trip.outcome,'fault');
+  assert.deepEqual(summary(trip),[enter,interrupted]);
+  assert.equal(restart.outcome,'complete');
+  assert.deepEqual(summary(restart).slice(0,4),[enter,interrupted,resetRow,enter]);
+  assert.equal(restart.trace.filter(row=>row.inputs.Trip).length,1);
+  if(p!==demo){
+    assert.deepEqual(summary(restart),[enter,interrupted,resetRow,enter,finish]);
+    assert.deepEqual(summary(M.simulate(p,'normal')),[enter,finish]);
+  }
+}
+
 const [begun,trip,latched,reset,held,low,restart]=apply(demo,[
   {Start:true},{Trip:true,Reset:true},{Start:true},{Reset:true,Start:true},
   {Start:true},{},{Start:true}

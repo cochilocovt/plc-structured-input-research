@@ -177,12 +177,17 @@
     const setup=new Map(p.feedback.map(f=>[f.sensor,f]));
     const onScans=new Map(p.tracks.map(k=>[k,0]));
     const trace=[];
+    const tripScenario=scenario==='trip'||scenario==='reset';
+    let tripAt=-1;
     for(let tick=0;tick<825;tick++) {
       const before=observe(p,g.step,g.age);
       const step=g.step>0?p.steps[g.step-1]:null;
-      const i={Start:tick===0||(scenario==='reset'&&tick===4),
-        Trip:(scenario==='trip'||scenario==='reset')&&tick===2,
-        Reset:scenario==='reset'&&tick===3};
+      // Interrupt the first active step, even if it would finish on this scan.
+      const trip=tripScenario && tripAt<0 && step!==null;
+      if(trip) tripAt=tick;
+      const recovering=scenario==='reset'&&tripAt>=0;
+      const i={Start:tick===0||(recovering&&tick===tripAt+2),
+        Trip:trip, Reset:recovering&&tick===tripAt+1};
       const prior=g.previous;
       for(const output of p.tracks)onScans.set(output,before[output]?onScans.get(output)+1:0);
       const linked=step && setup.get(step.wait);
@@ -214,7 +219,7 @@
         explanation=prefix+why;
       }
       trace.push({tick, ms:(tick+1)*p.tickMs,before:before.step, ...result, inputs:i, explanation});
-      const pendingReset=scenario==='reset'&&tick<4;
+      const pendingReset=recovering&&tick<tripAt+2;
       if(!pendingReset && g.step===-1)return {trace,outcome:'fault',stop:'Replay stopped on a fault'};
       if(!pendingReset && g.step===0)return {trace,outcome:'complete',stop:'Cycle completed in the model'};
     }

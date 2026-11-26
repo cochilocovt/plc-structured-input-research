@@ -75,6 +75,7 @@ GitHub is the source and documentation record. The private browser package consi
 | Trip beats Reset; held Start does not restart; fresh Start does | [Local regression](../motion-studio/test.js) and `trip-reset-held-start` |
 | Valid fresh feedback wins on the deadline; stale or missing feedback faults | [Frozen fixtures](../motion-studio/native-validation/fixtures.json): `deadline-edge`, `stale-high`, `missing-ack` |
 | One transition per scan; outputs use the committed step; an unused coil stays off | `early-edge` and `deadline-edge`, including LampA repeated in two non-consecutive steps |
+| Replay interrupts an active step even for the shortest valid cycle | [Replay regression](../motion-studio/test.js) covers a one-scan hold, early linked feedback, and separate Trip, Reset and fresh Start scans. |
 | Simulation never invents feedback from the active step | Delete Belt or Inspect Lamp in [scenario tests](../motion-studio/test.js); check missing command, response delay, and external pulse |
 | Simulation changes do not alter code generation; legacy import stays explicit | [Regression](../motion-studio/test.js) compares compiled rungs with/without feedback and tests v1 migration |
 | Capture is rejected if a row is missing or the routine runs more than once | [Comparator self-tests](../motion-studio/native-validation/check.js) inject wrong count, inputs, state and unused output; vendor procedure independently instruments every invocation |
