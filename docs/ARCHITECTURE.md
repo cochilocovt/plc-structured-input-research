@@ -22,11 +22,13 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| [index.html](../motion-studio/index.html) | Static layout and CSS; loads the two scripts; no build step |
+| [index.html](../motion-studio/index.html) | Static layout and CSS, loads the three scripts, no build step |
 | [ui.js](../motion-studio/ui.js) | Chart editor, selection, history, validation messages, replay controls, browser storage and downloads |
 | [core.js](../motion-studio/core.js) | Graph validation/migration, reference transitions, ordered-rung compilation, ST emission and parsing, replay |
+| [keyence.js](../motion-studio/keyence.js) | Maps validated ordered rungs to KV-8000 List Editor instructions and a synthetic device manifest |
 | [test.js](../motion-studio/test.js) | Transition, scenario, invalid-input, mutation and reachability regressions |
 | [native-validation/](../motion-studio/native-validation/README.md) | Independent frozen expectations, strict capture comparator and instructions; no vendor runtime |
+| [native-validation/rockwell/](../motion-studio/native-validation/rockwell/README.md) | Offline instruction plan downstream of ordered neutral rungs, exact profile checks and emulator capture interface |
 | [pilot/](../pilot/README.md) | Earlier counter research; no runtime coupling to Motion Studio |
 
 ## Project data
@@ -56,3 +58,7 @@ Internally the compiler gates choices using `Advanced`, writes `NextStep`/`NextA
 Virtual feedback uses the previous committed outputs, not the current waiting step. A linked sensor is high after the configured consecutive output-on scans, and falls on the first sample following de-energization. One-shot external pulses are tied to replay scan number, not a device clock. Stuck-high/low overrides win for the selected input. The named reset scenario uses a fixed simulated trip/reset/start sequence. Replay is bounded to 825 scans. This is a discrete synthetic plant model: no real dynamics, jitter, retentive restart, axis profiles, physical I/O or protocol traffic. Separate testing is needed for any of those.
 
 Browser exports: `motion-graph.json` (editable source), `motion-simulation.st` (body), `motion-neutral-rungs.json` (`neutral-rungs/v1`; graph plus ordered rungs), and `motion-replay.csv` (`scan,ms,before,after,age,in_*,out_*`). The CSV is not the independent native capture format. The Site serves static assets; it does not provide project storage, collaboration or a machine connection. Importing a graph never downloads code to a controller.
+
+The Rockwell workstation tools are separate Node entry points. The planner checks exported rungs against the compiler and maps them to an unverified instruction plan with a proposed tag manifest. A profile check compares workstation declarations and the authorized blank export hash. A future native serializer and re-export reader will need evidence from that exact profile. The capture interface consumes the frozen inputs and workstation readbacks, then hands a CSV to the independent comparator. The browser does not load these tools.
+
+The browser and CLI share the KEYENCE adapter. It uses the same ordered neutral rungs, then emits `motion-kv-list.txt` and a matching device map. KV STUDIO 12.41 converted the synthetic list to editable KV-8000 ladder. The instrumented simulator project inserts the same candidate between staging and readback rungs and keeps the frozen expected results in the independent comparator. See the [KEYENCE reproduction procedure](../motion-studio/native-validation/keyence/README.md).

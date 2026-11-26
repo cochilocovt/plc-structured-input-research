@@ -30,9 +30,14 @@
 <div id="sensor-model"></div></details>
 <label>Inspect scan<input id="scrub" class="slider" type="range" min="0" value="0"></label>
 <div class="status" id="telemetry" aria-live="polite"></div><p class="meta" id="replay-note"></p></section>
-<section><div class="bar"><div><h2>3. Review generated logic</h2><p class="meta">Both views are generated automatically from the same graph. Not verified in a vendor IDE.</p></div>
-<div class="controls"><button id="save">Export graph</button><button id="open">Import graph</button><input class="ghost" type="file" id="file" accept=".json,application/json"><button id="stfile">Export ST</button><button id="ldfile">Export rung JSON</button></div></div>
-<div class="preview"><div><h3>Structured Text · routine body</h3><pre class="code" id="st"></pre></div><div><h3>Ladder diagram · neutral rung preview</h3><div class="rungs" id="rungs"></div></div></div></section>
-<div class="footer">Synthetic digital sequence only. No servo profiles, physical I/O, safety logic, vendor import, or machine connection.</div></main>
-<script src="core.js"></script><script src="ui.js"></script>
+<section><div class="bar"><div><h2>3. Review generated logic</h2><p class="meta">Review the Structured Text body and neutral ladder generated from your graph.</p></div>
+<div class="controls"><button id="save">Export graph</button><button id="open">Import graph</button><input class="ghost" type="file" id="file" accept=".json,application/json"><button id="stfile">Export ST</button><button id="ldfile">Export rung JSON</button><button id="kvfile" aria-describedby="kv-help">Export KV list</button></div></div>
+<p id="kv-help" class="meta">The synthetic fixture was verified in KV STUDIO 12.41 for KV-8000. For your graph, paste the list into a fresh offline project with Edit → Edit list → Insert, then convert and test in the simulator.</p>
+<p id="kv-status" class="meta fault" role="status" hidden></p>
+<div class="preview"><div><h3>Structured Text · routine body</h3><pre class="code" id="st"></pre></div><div><h3>Ladder diagram · neutral rung preview</h3><div class="rungs" id="rungs"></div></div></div>
+<details><summary>KV-8000 device map</summary>
+<p class="meta">Review the internal relays and data words assigned to your graph before testing.</p>
+<button id="kvmapfile">Export device map</button><pre class="code" id="kvmap"></pre></details></section>
+<div class="footer">Synthetic digital sequences for offline editing and simulation.</div></main>
+<script src="core.js"></script><script src="keyence.js"></script><script src="ui.js"></script>
 </body></html>

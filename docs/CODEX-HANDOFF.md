@@ -1,8 +1,13 @@
 # Codex handoff · GPT-6.2 Sol
 
-Open the private repository `cochilocovt/plc-structured-input-research` in Codex. Use the latest `main` that contains this handoff. The coding task starts below; keep its evidence in this repo. There is no prerequisite to reopen the original chats.
+Open the private repository `cochilocovt/plc-structured-input-research` at current `main`. Use the [verification runbook](VERIFICATION.md) for the current gate results and keep new evidence in this repository.
 
-## Copy-ready prompt
+## Current state
+
+- **KEYENCE:** KV STUDIO 12.41 / KV-8000 converted and reopened the synthetic fixture. All 27 simulator observations matched. The graph editor can export the KV list and device map. [KEYENCE workflow](../motion-studio/native-validation/keyence/README.md)
+- **Rockwell:** Offline planning and interface checks passed. Native work resumes on a licensed Windows workstation with the authorized blank project export and instruction sample. [Baseline checklist](../motion-studio/native-validation/ROCKWELL-BASELINE.md) · [Workstation handoff](../motion-studio/native-validation/rockwell/README.md)
+
+## Original product brief
 
 > Take over Motion Studio as a product for VEEMAP controls engineers, not a one-off demo. The target workflow is **draw a motion graph → define explicit transitions → replay faults → get readable ST and editable native ladder → verify on the exact vendor profile**. Keep the UI graph-first. Work only in this repository, not AC12/AS12.
 >

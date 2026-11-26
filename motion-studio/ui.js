@@ -4,7 +4,7 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 const key='motion-studio/graph/v1';
 function loadGraph(){try{const x=localStorage.getItem(key);return x?M.validate(JSON.parse(x)):clone(M.demo);}catch{return clone(M.demo);}}
 function persist(){try{localStorage.setItem(key,JSON.stringify(graph));}catch{/* Export remains available. */}}
-let graph=loadGraph(), selected=0, scan=0, running=null, replay, rungs;
+let graph=loadGraph(), selected=0, scan=0, running=null, replay, rungs, keyencePlan;
 const history=[], future=[];
 const names=(t)=>t.replace(/([a-z0-9])([A-Z])/g,'$1 $2');
 const remember=()=>{history.push(clone(graph));if(history.length>48)history.shift();future.length=0;};
@@ -128,6 +128,23 @@ function resetReplay(){
   end.textContent=replay.outcome==='fault'?'Inspect fault':'Inspect result';
   $('scrub').max=replay.trace.length-1;show();
 }
+function refreshKeyence(){
+  const status=$('kv-status');
+  try{
+    if(!window.MotionKeyence)throw Error('The KEYENCE adapter could not load.');
+    keyencePlan=window.MotionKeyence.plan({schema:'neutral-rungs/v1',graph,rungs});
+    $('kvmap').textContent=keyencePlan.tags.map(({symbol,device,type,role})=>
+      device.padEnd(6)+' '+symbol.padEnd(28)+' '+type.padEnd(8)+' '+role
+    ).join('\n');
+    status.textContent='';
+  }catch(e){
+    keyencePlan=null;
+    $('kvmap').textContent='';
+    status.textContent='KV list unavailable. '+e.message;
+  }
+  status.hidden=!!keyencePlan;
+  $('kvfile').disabled=$('kvmapfile').disabled=!keyencePlan;
+}
 function refresh(){
   $('message').textContent='';chart();edit();rungs=M.compile(graph);$('st').textContent=M.emitST(rungs);
   const target=$('rungs');target.replaceChildren();
@@ -144,7 +161,7 @@ function refresh(){
     r.actions.forEach(a=>actions.append(el('code',r.coil?a.tag:a.tag+' ← '+M.literal(a.value),r.coil?'coil':'move')));
     graphic.append(paths,actions);row.append(graphic);target.append(row);
   });
-  resetReplay();persist();
+  refreshKeyence();resetReplay();persist();
 }
 $('edit').onsubmit=e=>{e.preventDefault();commit(g=>{const s=g.steps[selected];s.label=$('name').value.trim();s.wait=$('wait').value;s.ticks=$('ticks').valueAsNumber;});};
 $('wait').onchange=()=>{$('ticks-label').textContent=$('wait').value==='time'?'Delay (scans)':'Timeout (scans)';};
@@ -186,6 +203,11 @@ $('tracefile').onclick=()=>{
 $('save').onclick=()=>download('motion-graph.json',JSON.stringify(graph,null,2)+'\n');
 $('stfile').onclick=()=>download('motion-simulation.st',M.emitST(rungs));
 $('ldfile').onclick=()=>download('motion-neutral-rungs.json',JSON.stringify({schema:'neutral-rungs/v1',graph,rungs},null,2)+'\n');
+$('kvfile').onclick=()=>download('motion-kv-list.txt',keyencePlan.text);
+$('kvmapfile').onclick=()=>{
+  const rows=keyencePlan.tags.map(({symbol,device,type,role})=>[symbol,device,type,role].join(','));
+  download('motion-kv-device-map.csv',['symbol,device,type,role',...rows].join('\r\n')+'\r\n');
+};
 $('open').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
   const f=$('file').files[0];if(!f)return;
