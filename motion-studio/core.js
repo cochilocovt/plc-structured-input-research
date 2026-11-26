@@ -208,18 +208,26 @@
         else if(!linked)why='There is no sensor response or external pulse configured.';
         else if(i[sensor]&&prior[sensor])why='It was already high; the PLC must sample a low before another rise.';
         else if(linked.source===null)why='The external pulse is set for scan '+linked.scans+'; it did not arrive during the wait.';
-        else if(!trace.some(x=>x.step===step.id&&x[linked.source])&&!before[linked.source])
+        else if(!trace.some(x=>x.step===step.id&&x.outputs[linked.source])&&!before[linked.source])
           why=linked.source+' was never commanded on in this step.';
         else why=linked.source+' was on for '+onScans.get(linked.source)+' consecutive scan(s) at timeout; '+linked.scans+' required.';
         explanation=prefix+why;
       }
-      trace.push({tick, ms:(tick+1)*p.tickMs,before:before.step, ...result, inputs:i, explanation});
+      // Output symbols are user-defined; they must not overwrite trace metadata.
+      const outputs=Object.fromEntries(p.tracks.map(k=>[k,result[k]]));
+      trace.push({tick,ms:(tick+1)*p.tickMs,before:before.step,step:result.step,age:result.age,inputs:i,outputs,explanation});
       const pendingReset=scenario==='reset'&&tick<4;
       if(!pendingReset && g.step===-1)return {trace,outcome:'fault',stop:'Replay stopped on a fault'};
       if(!pendingReset && g.step===0)return {trace,outcome:'complete',stop:'Cycle completed in the model'};
     }
     return {trace,outcome:'limit',stop:'Stopped at the 825-scan replay limit'};
   }
-  const api={validate,compile,emitST,condText,literal,readST,initial,stepGraph,initialLadder,stepLadder,stepST,observe,simulate,demo};
+  function traceCsv(p, trace) {
+    const keys=inputsOf(p);
+    const header=['scan','ms','before','after','age',...keys.map(k=>'in_'+k),...p.tracks.map(k=>'out_'+k)];
+    const rows=trace.map(x=>[x.tick+1,x.ms,x.before,x.step,x.age,...keys.map(k=>Number(x.inputs[k])),...p.tracks.map(k=>Number(x.outputs[k]))]);
+    return [header,...rows].map(row=>row.join(',')).join('\n')+'\n';
+  }
+  const api={traceCsv,validate,compile,emitST,condText,literal,readST,initial,stepGraph,initialLadder,stepLadder,stepST,observe,simulate,demo};
   if(typeof module!=='undefined')module.exports=api;else root.Motion=api;
 })(globalThis);

@@ -107,7 +107,7 @@ function show(){
   $('scrub').value=scan;$('next').disabled=scan===replay.trace.length-1;
   const status=$('telemetry');status.replaceChildren();
   const values={'Scan':String(t.tick+1),'Elapsed':t.ms+' ms','State':graph.steps.find(x=>x.id===t.step)?.label??t.step,
-    'Outputs on':graph.tracks.filter(k=>t[k]).map(names).join(', ')||'None',
+    'Outputs on':graph.tracks.filter(k=>t.outputs[k]).map(names).join(', ')||'None',
     'High inputs':Object.keys(t.inputs).filter(x=>t.inputs[x]).join(', ')||'None'};
   for(const [k,v] of Object.entries(values)){
     const p=el('span',k+': ','pill');p.append(el('strong',v));status.append(p);
@@ -194,12 +194,7 @@ function download(name,text){
   const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
   const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
-$('tracefile').onclick=()=>{
-  const keys=Object.keys(replay.trace[0].inputs);
-  const header=['scan','ms','before','after','age',...keys.map(k=>'in_'+k),...graph.tracks.map(k=>'out_'+k)];
-  const rows=replay.trace.map(x=>[x.tick+1,x.ms,x.before,x.step,x.age,...keys.map(k=>Number(x.inputs[k])),...graph.tracks.map(k=>Number(x[k]))]);
-  download('motion-replay.csv',[header,...rows].map(row=>row.join(',')).join('\n')+'\n');
-};
+$('tracefile').onclick=()=>download('motion-replay.csv',M.traceCsv(graph,replay.trace));
 $('save').onclick=()=>download('motion-graph.json',JSON.stringify(graph,null,2)+'\n');
 $('stfile').onclick=()=>download('motion-simulation.st',M.emitST(rungs));
 $('ldfile').onclick=()=>download('motion-neutral-rungs.json',JSON.stringify({schema:'neutral-rungs/v1',graph,rungs},null,2)+'\n');
