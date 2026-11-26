@@ -26,43 +26,75 @@ reject(b => {b.rungs[1].branches[0][0].cmp='<>';}, /Neutral rung 2 \(Trip wins\)
 reject(b => {b.rungs.pop();}, /Sample edges/);
 reject(b => {b.rungs.push(b.rungs[0]);}, /after end/);
 // Interpret emitted text itself. This is an offline model, not evidence of native semantics.
-const instructions=p.text.trim().split(/\r?\n/).map(s => s.split(' '));
-const inputTags={S:'Start',A:'Ack',T:'Trip',R:'Reset'};
-const device=Object.fromEntries(p.tags.map(t=>[t.symbol,t.device]));
-let count=0;
-for (const c of cases) {
-  const v=Object.fromEntries(p.tags.map(t=>[t.device,0])); v.MR106=1;
-  const read=x=>/^[+-]\d+$/.test(x) ? Number(x) : x==='CR2002' ? 1 : v[x];
-  for (const [i,bits] of c.inputs.entries()) {
-    for (const [letter,tag] of Object.entries(inputTags)) v[device[tag]]=Number(bits.includes(letter));
-    let power=0;
-    for(const [op,a,b] of instructions) {
-      if(op==='LD') power=read(a);
-      else if(op==='LDB') power=1-read(a);
-      else if(op==='AND') power=power && read(a);
-      else if(op==='ANB') power=power && !read(a);
-      else if(op==='LD=.S') power=read(a)===read(b);
-      else if(op==='AND=.S') power=power && read(a)===read(b);
-      else if(op==='AND>=.S') power=power && read(a)>=read(b);
-      else if(op==='OR=.S') power=power || read(a)===read(b);
-      else if(op==='OUT') v[a]=Number(!!power);
-      else if(op==='SET' && power) v[a]=1;
-      else if(op==='RES' && power) v[a]=0;
-      else if(op==='MOV.S' && power) v[b]=read(a);
-      else if(op==='INC' && power) v[a]++;
-      else if(!['SET','RES','MOV.S','INC'].includes(op)) throw Error('Unknown instruction '+op);
+function checkEmitted(candidate, graph, cases, inputTags) {
+  const instructions=candidate.text.trim().split(/\r?\n/).map(s => s.split(' '));
+  const device=Object.fromEntries(candidate.tags.map(t=>[t.symbol,t.device]));
+  let count=0;
+  for (const c of cases) {
+    const v=Object.fromEntries(candidate.tags.map(t=>[t.device,0]));
+    for (const track of c.initiallyOn ?? []) v[device[track]]=1;
+    const read=x=>/^[+-]\d+$/.test(x) ? Number(x) : x==='CR2002' ? 1 : v[x];
+    for (const [i,bits] of c.inputs.entries()) {
+      for (const [letter,tag] of Object.entries(inputTags)) v[device[tag]]=Number(bits.includes(letter));
+      let power=0;
+      for(const [op,a,b] of instructions) {
+        if(op==='LD') power=read(a);
+        else if(op==='LDB') power=1-read(a);
+        else if(op==='AND') power=power && read(a);
+        else if(op==='ANB') power=power && !read(a);
+        else if(op==='LD=.S') power=read(a)===read(b);
+        else if(op==='AND=.S') power=power && read(a)===read(b);
+        else if(op==='AND>=.S') power=power && read(a)>=read(b);
+        else if(op==='OR=.S') power=power || read(a)===read(b);
+        else if(op==='OUT') v[a]=Number(!!power);
+        else if(op==='SET' && power) v[a]=1;
+        else if(op==='RES' && power) v[a]=0;
+        else if(op==='MOV.S' && power) v[b]=read(a);
+        else if(op==='INC' && power) v[a]++;
+        else if(!['SET','RES','MOV.S','INC'].includes(op)) throw Error('Unknown instruction '+op);
+      }
+      const actual=[v.DM0,v.DM1,graph.tracks.map(t=>v[device[t]]).join('')].join(':');
+      assert.equal(actual,c.expected[i],`${c.id} scan ${i+1}`); count++;
     }
-    const actual=[v.DM0,v.DM1,graph.tracks.map(t=>v[device[t]]).join('')].join(':');
-    assert.equal(actual,c.expected[i],`${c.id} scan ${i+1}`); count++;
+  }
+  return count;
+}
+const count=checkEmitted(p,graph,cases.map(c=>({...c,initiallyOn:['UnusedLamp']})),{S:'Start',A:'Ack',T:'Trip',R:'Reset'});
+// The native fixture packs just MR100–MR115. This synthetic acceptance case
+// crosses into MR200 and exercises second-word history; it is not native evidence.
+const tracks=Array.from({length:8},(_,i)=>'Track'+i);
+const sensors=Array.from({length:8},(_,i)=>'Sensor'+i);
+const wide={schema:graph.schema,tickMs:100,tracks,sensors,feedback:[],steps:[
+  {id:'S01',label:'Wait for Sensor7',on:['Track4','Track5'],wait:'Sensor7',ticks:3},
+  {id:'S02',label:'One scan',on:['Track7'],wait:'time',ticks:1}
+]};
+const wideRungs=Motion.compile(wide);
+const widePlan=plan({schema:'neutral-rungs/v1',graph:wide,rungs:wideRungs});
+const wideDevice=Object.fromEntries(widePlan.tags.map(t=>[t.symbol,t.device]));
+assert.equal(new Set(widePlan.tags.map(t=>t.device)).size,widePlan.tags.length);
+for (const [tag,address] of Object.entries({Sensor7:'MR110',Track4:'MR115',Track5:'MR200',Track7:'MR202',PrevSensor7:'MR212'})) {
+  assert.equal(wideDevice[tag],address,tag);
+}
+const wideCases=[
+  {id:'relay-boundary-fresh',inputs:['S','','A',''],expected:['1:0:00001100','1:1:00001100','2:0:00000001','0:0:00000000']},
+  {id:'relay-boundary-stale',inputs:['A','SA','A','A','A'],expected:['0:0:00000000','1:0:00001100','1:1:00001100','1:2:00001100','-1:0:00000000']}
+];
+const wideCount=checkEmitted(widePlan,wide,wideCases,{S:'Start',A:'Sensor7'});
+const wideST=Motion.readST(Motion.emitST(wideRungs));
+for (const c of wideCases) {
+  let g=Motion.initial(wide), l=Motion.initialLadder(wide), s=Motion.initialLadder(wide);
+  for (const [i,bits] of c.inputs.entries()) {
+    const input={Start:bits.includes('S'),Sensor7:bits.includes('A')};
+    g=Motion.stepGraph(wide,g,input); l=Motion.stepLadder(wide,wideRungs,l,input); s=Motion.stepST(wide,wideST,s,input);
+    const row=(step,age,values)=>[step,age,tracks.map(t=>Number(values[t])).join('')].join(':');
+    for (const [path,actual] of [['graph',row(g.step,g.age,Motion.observe(wide,g.step,g.age))],['neutral ladder',row(l.Step,l.Age,l)],['ST reader',row(s.Step,s.Age,s)]]) {
+      assert.equal(actual,c.expected[i],`${c.id} ${path} scan ${i+1}`);
+    }
   }
 }
-const max=clone(bundle.graph);
-max.sensors=Array.from({length:8},(_,i)=>'Sensor'+i);
-max.tracks=Array.from({length:8},(_,i)=>'Track'+i);
-max.steps[0].wait='Sensor0'; max.steps.forEach(s=>{s.on=[];});
-const maxPlan=plan({schema:'neutral-rungs/v1',graph:max,rungs:Motion.compile(max)});
-assert.equal(new Set(maxPlan.tags.map(t=>t.device)).size,maxPlan.tags.length);
-assert(maxPlan.tags.some(t=>t.device==='MR200'));
+console.log(`PASS: KEYENCE relay boundary: ${wideCount} synthetic scans agreed across four offline paths. No native evidence.`);
+// To check this fixture in a licensed simulator, use a separate synthetic
+// project and capture both words (or each bit), including PrevSensor7.
 console.log(`PASS: KEYENCE provisional emitted-text model ${count} frozen observations; manifest and rejection checks. No native evidence.`);
 
 const wrapper = captureList();
