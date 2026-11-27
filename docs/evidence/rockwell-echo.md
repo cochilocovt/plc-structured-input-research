@@ -6,6 +6,12 @@ The run produced zero measured rows. No Echo routine invocations were observed, 
 
 The first mismatch is unavailable because no measured rows could be compared. No native candidate revision exists. Source fingerprints for the fixture, harness and comparator are in the [offline report](rockwell-offline.md#source-fingerprint).
 
+## Optional Echo evaluation route
+
+Rockwell India advertises a [30-day FactoryTalk Logix Echo trial](https://www.rockwellautomation.com/en-in/products/software/factorytalk/designsuite/logix-echo.html). It is for Echo; Rockwell [requires a feature-compatible Studio 5000 Logix Designer version](https://www.rockwellautomation.com/en-in/company/news/blogs/factorytalk-logix-echo-30.html). Do not assume that applying for Echo also gives access to Logix Designer.
+
+First confirm a licensed Windows engineering seat and the exact standalone Motion Studio controller profile. Use the [synthetic baseline checklist](../../motion-studio/native-validation/ROCKWELL-BASELINE.md) to obtain the blank routine export and verify the native candidate in the IDE. Check the Echo build and firmware-kit compatibility for that profile before starting the trial window. The public offer lists the CompactLogix 5380 family, not a selected or verified project profile. No trial was requested, no entitlement was verified, and the native gate remains blocked.
+
 ## Commands pending a measured capture
 
 After collecting and retaining a raw, independently instrumented capture with the [licensed-workstation handoff](../../motion-studio/native-validation/rockwell/README.md), run these commands from the repository root. `expected.csv` is a reference for the CSV shape and expected observations. Supply the independently captured rows in `captured.csv`.
