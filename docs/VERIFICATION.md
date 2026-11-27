@@ -57,6 +57,24 @@ See the [KEYENCE procedure](../motion-studio/native-validation/keyence/README.md
 4. Export and reimport a graph. Inspect the ST body and neutral rung file, and capture CSV. Confirm unsupported data is rejected. Use a disposable graph for QA; browser data is local and is not a shared project record.
 5. Import the frozen fixture graph and export the KV list and device map. Check the list hash against the [IDE evidence](evidence/keyence-ide.md) and verify that an invalid graph import leaves the previous export available. The [browser report](evidence/keyence-offline.md#browser-verification) includes a reproducible workflow.
 
+## Reproduce an external pulse missed after restart
+
+This is a local replay check, not a native PLC or physical restart test. Use a 100 ms graph with an output named `Lamp`, a feedback sensor `PartSeen`, and these two steps:
+
+1. `S01` (Settle): wait two scans with no output.
+2. `S02` (Wait for PartSeen): command `Lamp` on, wait for a fresh `PartSeen` edge, and time out after four scans.
+
+Set `PartSeen` to an external pulse (no linked output). Pulse positions below are absolute, one-based replay scans. The sampled step is the **pre-scan** state, not the step displayed after execution.
+
+| Replay | Pulse scan | Expected result |
+|---|---:|---|
+| Normal | 4 | Sampled in `S02`; completes on scan 4. |
+| Fault, reset, new Start | 4 | Trip at 2, Reset at 3, Start accepted at 4. The pulse was sampled in Idle on that Start scan; the scan ends in `S01`. `S02` is entered at the end of scan 6 and times out on scan 10. |
+| Normal and fault, reset, new Start | 7 | Both sample the pulse in `S02` and complete on scan 7. |
+| Fault, reset, new Start | 10 | A fresh edge on the deadline wins; completes on scan 10. |
+
+The five cases ran through the local graph, neutral ladder, and emitted ST subset reader with no disagreement. Changing only the pulse scan left generated ST identical. No browser or vendor simulator ran for these cases. The missed pulse is a replay-timing outcome after a successful restart, not a failed restart. An improvement should show accepted Start and the pulse's sampled state together. Any future per-cycle scheduling must be explicit, keep old graphs' absolute pulses unchanged, and leave generated logic unaffected. Add a separate late-step interruption case before claiming that recovery was tested after feedback was consumed.
+
 ## Release gates
 
 1. **Offline logic:** test against frozen expectations, run browser QA, verify imports and migration, record the exact source revision and runtime checks. For authoring changes include happy path, failure path, undo and reload evidence.
