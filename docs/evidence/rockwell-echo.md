@@ -12,6 +12,14 @@ Rockwell India advertises a [30-day FactoryTalk Logix Echo trial](https://www.ro
 
 First confirm a licensed Windows engineering seat and the exact standalone Motion Studio controller profile. Use the [synthetic baseline checklist](../../motion-studio/native-validation/ROCKWELL-BASELINE.md) to obtain the blank routine export and verify the native candidate in the IDE. Check the Echo build and firmware-kit compatibility for that profile before starting the trial window. The public offer lists the CompactLogix 5380 family, not a selected or verified project profile. No trial was requested, no entitlement was verified, and the native gate remains blocked.
 
+## Fallback if no licensed seat is available
+
+Ask the existing Rockwell supplier or applications contact for the synthetic baseline first. If they cannot help, Rockwell India lists a [Digital Transformation Experience Center in Gurugram](https://www.rockwellautomation.com/en-in/capabilities/digital-transformation/digital-transformation-experience-center.html) and separately describes a [Gurugram demonstration facility for customer validation](https://www.rockwellautomation.com/en-in/company/news/press-releases/cisco-software.html). These are leads, not evidence that the center has the exact tools, licenses, or controller profile.
+
+With approval to contact them, ask first whether a controls applications engineer can provide **one synthetic offline L5X routine remotely**, using the [baseline checklist](../../motion-studio/native-validation/ROCKWELL-BASELINE.md), and confirm the IDE build, controller catalog, firmware, tag scope, and permission to retain the original export. Rockwell's [Import/Export Reference Manual](https://literature.rockwellautomation.com/idc/groups/literature/documents/rm/1756-rm014_-en-p.pdf) illustrates routine structure but does not replace a real export for the selected profile. The baseline can inform the serializer; it does not prove that a generated candidate imports or runs.
+
+Only after a candidate exists, consider a supervised native import, verify, re-export, and Echo capture. Confirm the matching software and emulated controller, capture access, permission to retain evidence, and any charges before booking. Neither step requires a machine project, customer data, or physical I/O. No vendor contact, lab session, or file transfer has occurred.
+
 ## Commands pending a measured capture
 
 After collecting and retaining a raw, independently instrumented capture with the [licensed-workstation handoff](../../motion-studio/native-validation/rockwell/README.md), run these commands from the repository root. `expected.csv` is a reference for the CSV shape and expected observations. Supply the independently captured rows in `captured.csv`.
