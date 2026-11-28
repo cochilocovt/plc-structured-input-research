@@ -6,6 +6,11 @@ Open the private repository `cochilocovt/plc-structured-input-research` at curre
 
 > In this repo, continue Motion Studio as a graph-first product for VEEMAP. Read `AGENTS.md` and `docs/CODEX-HANDOFF.md`. Take the first unverified release gate as the next task, run the documented checks, and update the evidence and decision record. Keep ST and ladder editable and do not connect to live equipment or touch AC12/AS12.
 
+## Browser demo and source
+
+- Use the [owner-private Motion Studio sequence editor](https://veemap-sequence-logic-studio.veemap-8215.chatgpt.site) to show graph authoring, replay and export. Verified deployed **Site v2**, Site source revision `bc8bdd4d35367eeeead796bfab9b5c8dc26deff9`. Do not substitute the similarly named motion-diagram editor; it is a separate Site.
+- For development and current verification, use this repository at `main` and record the checked-out GitHub revision. The hosted demo is a snapshot, not a build of current `main`. Run repo-local tests before claiming a newer feature is available in the browser. An owner-private link is not a team share; use an authorized local checkout for an engineer who does not have Site access.
+
 ## Current state
 
 - **KEYENCE:** KV STUDIO 12.41 / KV-8000 converted and reopened the synthetic fixture. All 27 simulator observations matched. The graph editor can export the KV list and device map. [KEYENCE workflow](../motion-studio/native-validation/keyence/README.md)
