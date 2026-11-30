@@ -57,6 +57,12 @@ See the [KEYENCE procedure](../motion-studio/native-validation/keyence/README.md
 4. Export and reimport a graph. Inspect the ST body and neutral rung file, and capture CSV. Confirm unsupported data is rejected. Use a disposable graph for QA; browser data is local and is not a shared project record.
 5. Import the frozen fixture graph and export the KV list and device map. Check the list hash against the [IDE evidence](evidence/keyence-ide.md) and verify that an invalid graph import leaves the previous export available. The [browser report](evidence/keyence-offline.md#browser-verification) includes a reproducible workflow.
 
+## Pending step edits: known editor issue and acceptance check
+
+In a disposable graph, change **Feed part** to **Feed from queue** and change its timeout from 8 to 12 scans without pressing **Apply**. Toggle Belt, or select **Settle** and return. The current handlers can restore the old form values without warning. The Belt toggle commits only the output change; Undo cannot recover the uncommitted fields. Until a fix is verified, apply step edits before changing the chart, switching steps, or exporting. This reproduction was observed with a DOM substitute, not on the hosted Site.
+
+For a fix, verify in a real browser that pending values stay with the correct step across toggles, selection and reordering. Distinguish pending values from what replay and export actually use; prevent an export from silently using stale values. Apply, reload, then check the saved JSON and generated timeout. Invalid values must remain visible and must not change the applied graph. Test undo, delete and step-ID reuse, plus import and Load example, so drafts cannot leak to another logical step or project. After a keyboard toggle, focus should stay on the corresponding chart control. Keep the graph schema and generated control logic unchanged apart from the edits the user actually applies.
+
 ## Reproduce an external pulse missed after restart
 
 This is a local replay check, not a native PLC or physical restart test. Use a 100 ms graph with an output named `Lamp`, a feedback sensor `PartSeen`, and these two steps:
