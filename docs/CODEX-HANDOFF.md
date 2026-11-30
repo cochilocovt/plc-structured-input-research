@@ -1,6 +1,6 @@
 # Codex handoff · GPT-6.2 Sol
 
-Open the private repository `cochilocovt/plc-structured-input-research` at current `main`. Use the [verification runbook](VERIFICATION.md) for the current gate results and keep new evidence in this repository.
+Open the public repository `cochilocovt/plc-structured-input-research` at current `main`. Use the [verification runbook](VERIFICATION.md) for the current gate results and keep synthetic or approved-for-publication evidence in this repository. Keep customer data and proprietary machine files out of GitHub.
 
 ## Copy into Codex
 
