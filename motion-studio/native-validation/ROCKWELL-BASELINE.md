@@ -17,6 +17,14 @@ Keep numeric writes separate from Boolean ones: v38 [MOVE operand documentation]
 
 If using the Echo Download pane for an ACD, the [Echo guide](https://literature.rockwellautomation.com/idc/groups/literature/documents/gr/9310-gr001_-en-p.pdf#page=16) specifies Logix Designer on the same computer as Echo. Confirm licenses, matching versions, and a selected **emulated** controller before scheduling a run.
 
+## Hosted IDE fallback: FactoryTalk Twin Studio
+
+If an existing compatible seat or supplier baseline is unavailable, check whether an entitled FactoryTalk Hub organization can launch **Studio 5000 Logix Designer Quick Access**. Rockwell documents a licensed hosted IDE in its [application list](https://www.rockwellautomation.com/en-in/docs/factorytalk-twin-studio/current/factorytalk-twin-studio-ditamap/applications.html), and the [Quick Access toolbar](https://www.rockwellautomation.com/en-us/docs/factorytalk-twin-studio/current/factorytalk-twin-studio-ditamap/getting-started/menus.html) documents downloading session files via My Files. The [published tier](https://www.rockwellautomation.com/en-in/docs/factorytalk-twin-studio/current/factorytalk-twin-studio-ditamap/tiers.html) lists three credits per hour, not a monetary quote.
+
+Before launching, confirm current India provisioning, the exact IDE build and controller/project revision, entitlement or trial terms (including minimum credits and when metering stops), and permission to download and retain the synthetic L5X files. If available, perform the same offline export, import into a fresh same-profile project, verify and reopen editable ladder, and retain the untouched export and separate re-export with SHA-256 checksums. Download and check both files before ending the session. Use synthetic data only; confirm redistribution permission before putting native files in this public repository.
+
+Treat **hosted Echo capture as a separate gate**. The application list describes 5580 emulation, and the [Twin Studio release notes](https://www.rockwellautomation.com/en-in/docs/factorytalk-twin-studio/current/factorytalk-twin-studio-ditamap/factorytalk-twin-studio-release-notes.html) list Echo 3.0; neither establishes the selected hosted 5380 catalog/firmware or access to a per-invocation capture method. If those are unavailable, stop at the offline IDE round-trip and leave runtime acceptance blocked. No hosted session or native test has been performed for this route.
+
 ## Evidence boundary
 
 These are provisional mappings and a collection checklist, not an adapter, an L5X export, or evidence of native compatibility. After the baseline round-trip, use a separate blank project for the candidate and record import/verify, re-export, and exact fixture outcomes per the [native acceptance procedure](README.md). Reject unsupported operators and operand types instead of coercing them. Keep source graph, emitted candidate, official sample and captured trace separate.
