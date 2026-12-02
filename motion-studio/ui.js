@@ -2,9 +2,44 @@
 const M=window.Motion, $=id=>document.getElementById(id);
 const clone=x=>JSON.parse(JSON.stringify(x));
 const key='motion-studio/graph/v1';
-function loadGraph(){try{const x=localStorage.getItem(key);return x?M.validate(JSON.parse(x)):clone(M.demo);}catch{return clone(M.demo);}}
-function persist(){try{localStorage.setItem(key,JSON.stringify(graph));}catch{/* Export remains available. */}}
+let savedRaw, storageMessage='';
+function loadGraph(){
+  try{
+    savedRaw=localStorage.getItem(key);
+    return savedRaw===null?clone(M.demo):M.validate(JSON.parse(savedRaw));
+  }catch{
+    savedRaw=undefined;
+    storageMessage='The saved graph could not be read. Autosave is off in this tab.';
+    return clone(M.demo);
+  }
+}
 let graph=loadGraph(), selected=0, scan=0, running=null, replay, rungs, keyencePlan;
+function showStorage(message=''){
+  $('storage-status').textContent=message;
+  $('storage-warning').hidden=!message;
+}
+const conflict='The browser’s saved graph changed in another tab. This tab will not overwrite it.';
+const failed='Autosave failed. This tab’s changes are not saved in the browser.';
+function persist(){
+  if(savedRaw===undefined){showStorage(storageMessage);return;}
+  const locks=window.navigator.locks;
+  if(!locks){showStorage('Protected autosave is unavailable in this browser context.');return;}
+  const snapshot=JSON.stringify(graph);
+  // Compare and write while holding one origin-wide lock. A storage event alone
+  // does not serialize edits from tabs that save before receiving that event.
+  locks.request(key,()=>{
+    if(localStorage.getItem(key)!==savedRaw){showStorage(conflict);return;}
+    if(snapshot!==savedRaw)localStorage.setItem(key,snapshot);
+    savedRaw=snapshot;
+    showStorage();
+  }).catch(()=>showStorage(failed));
+}
+window.addEventListener('storage',e=>{
+  if((e.key!==key&&e.key!==null)||savedRaw===undefined)return;
+  try{
+    if(e.storageArea===localStorage&&localStorage.getItem(key)!==savedRaw)showStorage(conflict);
+  }catch{showStorage(failed);}
+});
 const history=[], future=[];
 const names=(t)=>t.replace(/([a-z0-9])([A-Z])/g,'$1 $2');
 const remember=()=>{history.push(clone(graph));if(history.length>48)history.shift();future.length=0;};
@@ -20,7 +55,7 @@ function action(label,pressed,cls,handler){
 function stop(){if(running!==null)clearInterval(running);running=null;$('play').textContent='Play';}
 function commit(change){
   const draft=clone(graph);
-  try{change(draft);const valid=M.validate(draft);if(JSON.stringify(valid)!==JSON.stringify(graph))remember();graph=valid;selected=Math.min(selected,graph.steps.length-1);refresh();}
+  try{change(draft);const valid=M.validate(draft);const changed=JSON.stringify(valid)!==JSON.stringify(graph);if(changed)remember();graph=valid;selected=Math.min(selected,graph.steps.length-1);refresh();if(changed)persist();}
   catch(e){$('message').textContent=e.message;}
 }
 function chart(){
@@ -161,12 +196,12 @@ function refresh(){
     r.actions.forEach(a=>actions.append(el('code',r.coil?a.tag:a.tag+' ← '+M.literal(a.value),r.coil?'coil':'move')));
     graphic.append(paths,actions);row.append(graphic);target.append(row);
   });
-  refreshKeyence();resetReplay();persist();
+  refreshKeyence();resetReplay();
 }
 $('edit').onsubmit=e=>{e.preventDefault();commit(g=>{const s=g.steps[selected];s.label=$('name').value.trim();s.wait=$('wait').value;s.ticks=$('ticks').valueAsNumber;});};
 $('wait').onchange=()=>{$('ticks-label').textContent=$('wait').value==='time'?'Delay (scans)':'Timeout (scans)';};
 $('period').onchange=()=>commit(g=>g.tickMs=$('period').valueAsNumber);
-$('example').onclick=()=>{remember();graph=clone(M.demo);selected=0;$('scenario').value='normal';refresh();};
+$('example').onclick=()=>{remember();graph=clone(M.demo);selected=0;$('scenario').value='normal';refresh();persist();};
 $('add').onclick=()=>commit(g=>{
   let n=1;const id=()=>('S'+String(n).padStart(2,'0'));
   while(g.steps.some(s=>s.id===id()))n++;
@@ -180,8 +215,8 @@ $('scenario').onchange=resetReplay;$('fault-target').onchange=resetReplay;
 for(const [form,field,kind] of [['output-form','out-name','tracks'],['feedback-form','feedback-name','sensors']]){
   $(form).onsubmit=e=>{e.preventDefault();const k=$(field).value.trim();commit(g=>g[kind].push(k));if(graph[kind].includes(k))$(field).value='';};
 }
-$('undo').onclick=()=>{if(history.length){future.push(clone(graph));graph=history.pop();selected=Math.min(selected,graph.steps.length-1);refresh();}};
-$('redo').onclick=()=>{if(future.length){history.push(clone(graph));graph=future.pop();selected=Math.min(selected,graph.steps.length-1);refresh();}};
+$('undo').onclick=()=>{if(history.length){future.push(clone(graph));graph=history.pop();selected=Math.min(selected,graph.steps.length-1);refresh();persist();}};
+$('redo').onclick=()=>{if(future.length){history.push(clone(graph));graph=future.pop();selected=Math.min(selected,graph.steps.length-1);refresh();persist();}};
 $('scrub').oninput=()=>{stop();scan=Number($('scrub').value);show();};
 $('next').onclick=()=>{stop();scan=Math.min(scan+1,replay.trace.length-1);show();};
 $('play').onclick=()=>{
@@ -200,7 +235,7 @@ $('tracefile').onclick=()=>{
   const rows=replay.trace.map(x=>[x.tick+1,x.ms,x.before,x.step,x.age,...keys.map(k=>Number(x.inputs[k])),...graph.tracks.map(k=>Number(x[k]))]);
   download('motion-replay.csv',[header,...rows].map(row=>row.join(',')).join('\n')+'\n');
 };
-$('save').onclick=()=>download('motion-graph.json',JSON.stringify(graph,null,2)+'\n');
+$('save').onclick=$('storage-export').onclick=()=>download('motion-graph.json',JSON.stringify(graph,null,2)+'\n');
 $('stfile').onclick=()=>download('motion-simulation.st',M.emitST(rungs));
 $('ldfile').onclick=()=>download('motion-neutral-rungs.json',JSON.stringify({schema:'neutral-rungs/v1',graph,rungs},null,2)+'\n');
 $('kvfile').onclick=()=>download('motion-kv-list.txt',keyencePlan.text);
@@ -213,8 +248,9 @@ $('file').onchange=async()=>{
   const f=$('file').files[0];if(!f)return;
   try{
     if(f.size>50000)throw Error('Graph file exceeds the 50 KB import limit.');
-    const loaded=M.validate(JSON.parse(await f.text()));remember();graph=loaded;selected=0;refresh();
+    const loaded=M.validate(JSON.parse(await f.text()));remember();graph=loaded;selected=0;refresh();persist();
   }catch(e){$('message').textContent='Import rejected: '+e.message;}
   finally{$('file').value='';}
 };
 refresh();
+showStorage(storageMessage || (!window.navigator.locks ? 'Protected autosave is unavailable in this browser context.' : ''));

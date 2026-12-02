@@ -22,7 +22,8 @@
 <form class="sig-form" id="output-form"><label>Output name<input id="out-name" maxlength="24" required placeholder="ClampLamp"></label><button>Add output</button></form></div>
 <div><h3>Feedback</h3><div class="sig-list" id="feedback-signals"></div>
 <form class="sig-form" id="feedback-form"><label>Feedback name<input id="feedback-name" maxlength="24" required placeholder="FixtureReady"></label><button>Add feedback</button></form></div></div></details>
-<p id="message" role="status"></p></section>
+<p id="message" role="status"></p>
+<div id="storage-warning" hidden><p id="storage-status" role="status"></p><button id="storage-export" type="button">Download this tab’s graph</button><p>Download before reloading or closing this tab.</p></div></section>
 <section><div class="bar"><div><h2>2. Replay a cycle</h2><p class="meta">Replay the commands and the sensor responses you configured.</p></div>
 <div class="controls"><label>Scenario<select id="scenario"><option value="normal">Normal cycle</option><option value="missing">Feedback stuck low</option><option value="stale">Feedback stuck high</option><option value="trip">Simulated fault input</option><option value="reset">Fault, reset, new start</option></select></label><label id="fault-target-label" hidden>Inject into<select id="fault-target"></select></label><button class="primary" id="play">Play</button><button id="next">Next scan</button><button id="tracefile">Export trace</button></div></div>
 <div class="bar"><p id="replay-result" role="status"></p><button id="replay-end">Inspect result</button></div>

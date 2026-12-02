@@ -110,3 +110,9 @@ GitHub is the source and documentation record. The private browser package consi
 - **A sensor is high but the step times out:** it must rise inside the waiting step. Inspect the previous scan and the start of the wait. Check for a sampled low before the new high.
 - **The replay passes, but the PLC editor rejects the file:** neutral rung JSON is not a native editor file. Treat the requested vendor profile as unsupported unless a validated adapter exists.
 - **A vendor capture fails at the first changed state:** check that its inputs match, that initialization happened before that case, and that the execution counter reflects actual routine runs. Do not adjust expected values to hide the mismatch.
+
+## Autosave conflict and recovery
+
+Candidate branch only; not deployed. Run `node motion-studio/test-autosave.js` for deterministic UI-handler coverage with simulated DOM, storage and lock ordering. It covers two edits before storage notification, reopening, export, undo/redo, valid/invalid import, Load example, blocked writes, absent locks and unreadable storage.
+
+Before release, serve the same four assets over localhost or HTTPS in a disposable browser profile. Open two tabs before either edits. In A, rename Feed part to Feed from queue and Apply. In B, change its timeout to 12 scans and Apply. B must show the conflict and export Feed part / 12 via **Download this tab’s graph**; a third tab must reopen Feed from queue / 8 without writing. Repeat with near-simultaneous Apply. Check single-tab undo/redo and import/reload, induce a write failure, and read back the downloaded JSON. Verify the supported direct-file workflow separately; if it lacks protected storage, it must explicitly switch to export-only. Close old-build tabs before switching versions. Do not claim cross-tab protection for tabs running older code. Neither this change nor its regression test addresses unapplied step fields.

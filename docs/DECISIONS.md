@@ -44,3 +44,7 @@ This reconstructs the material design, product, verification and delivery decisi
 ### D26. Inject replay Trip while the sequence is active
 
 **Kept.** The named Trip and recovery scenarios interrupt the first active pre-state. Recovery pulses Reset on the next scan and fresh Start on the one after that. The earlier fixed scan-3 trigger missed valid fast cycles or tripped in Idle after completion. Using an active-state trigger also covers quick sensor acknowledgements without predicting completion from the timer field. This changes synthetic inputs only; it does not change the controller contract or generated code. If custom schedules are introduced, explicitly report whether the requested event was reached.
+
+### D27. Preserve competing autosave versions (candidate)
+
+Keep the existing storage key, graph schema, and JSON file exchange. Opening or rendering must not write. Guard mutation saves with a same-origin [Web Lock](https://w3c.github.io/web-locks/) around comparison with the loaded raw snapshot and the write. If the saved snapshot differs, do not overwrite or silently merge it; keep the current graph exportable and warn before reload. If storage or locks are unavailable, show export-only recovery rather than falling back to an unguarded write. A storage event notifies stale tabs but is not itself a lock. This is not shared project storage and does not coordinate older builds that ignore the lock. Hold publication until real-browser acceptance.
