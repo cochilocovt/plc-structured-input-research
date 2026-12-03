@@ -12,6 +12,7 @@ function shared(initial=null){
   return {
     get raw(){return raw;}, get writes(){return writes;},
     denyWrite(){rejectWrite=true;},
+    hold(){let release;const gate=new Promise(r=>{release=r;});queue=queue.then(()=>gate);return release;},
     async idle(){await queue;await Promise.resolve();await Promise.resolve();},
     open({protectedSave=true, rejectRead=false}={}){
       const nodes={}, events={}, downloads={};
@@ -27,12 +28,12 @@ function shared(initial=null){
       // Don't automatically emit storage events. Tests can deliver them after
       // a later write to prove the comparison, not event timing, protects data.
       const navigator=protectedSave?{locks:{request(k,fn){assert.equal(k,key);const p=queue.then(fn);queue=p.catch(()=>{});return p;}}}:{};
-      const window={navigator,addEventListener(type,f){events[type]=f;}};
+      const window={navigator,addEventListener(type,f){events[type]=f;},removeEventListener(type,f){if(events[type]===f)delete events[type];}};
       const context=vm.createContext({browserShim:window,document,localStorage,Option:class{constructor(text,value){this.text=text;this.value=value;}},Blob:class{constructor(parts){this.text=parts.join('');}},URL:{createObjectURL:b=>b.text,revokeObjectURL(){}},setTimeout(){},clearInterval(){}});
       vm.runInContext("window=globalThis; Object.assign(window, browserShim);",context);
       ['core','keyence','ui'].forEach(n=>vm.runInContext(src[n],context,{filename:n+'.js'}));
       const fire=(id,action='onclick')=>nodes[id][action]({preventDefault(){}});
-      const tab={nodes,window,fire,storageEvent:()=>events.storage({key,storageArea:localStorage}),
+      const tab={nodes,window,fire,exitGuarded:()=>typeof events.beforeunload==='function',storageEvent:()=>events.storage({key,storageArea:localStorage}),
         edit({label,ticks}){if(label!==undefined)nodes.name.value=label;if(ticks!==undefined)nodes.ticks.value=ticks;fire('edit','onsubmit');},
         graph(id='save'){fire(id);return JSON.parse(downloads['motion-graph.json']);},
         async import(raw){nodes.file.files=[{size:raw.length,text:async()=>raw}];await fire('file','onchange');}
@@ -43,6 +44,20 @@ function shared(initial=null){
 }
 const first=g=>[g.steps[0].label,g.steps[0].ticks];
 (async()=>{
+  const waiting=shared(), p=waiting.open(), release=waiting.hold();
+  assert.equal(p.exitGuarded(),false);
+  p.edit({label:'Feed from queue'});
+  assert.match(p.nodes['storage-status'].textContent,/Saving/);
+  assert(p.exitGuarded());
+  assert.deepEqual(first(p.graph('storage-export')),['Feed from queue',8]);
+  assert.equal(waiting.raw,null);
+  p.edit({ticks:14});
+  assert(p.exitGuarded());
+  release();await waiting.idle();
+  assert.equal(waiting.writes,1);
+  assert.deepEqual(first(waiting.open().graph()),['Feed from queue',14]);
+  assert(!p.exitGuarded());
+  assert.equal(p.nodes['storage-status'].textContent,'');
   const s=shared(), a=s.open(), b=s.open();
   assert.equal(s.writes,0);
   a.edit({label:'Feed from queue'});b.edit({ticks:12});
@@ -51,6 +66,7 @@ const first=g=>[g.steps[0].label,g.steps[0].ticks];
   assert.deepEqual(first(JSON.parse(s.raw)),['Feed from queue',8]);
   assert.deepEqual(first(b.graph('storage-export')),['Feed part',12]);
   assert.match(b.nodes['storage-status'].textContent,/will not overwrite/);
+  assert(b.exitGuarded());
   b.storageEvent();
   const reopened=s.open();assert.deepEqual(first(reopened.graph()),['Feed from queue',8]);
   assert.equal(s.writes,1);
@@ -68,6 +84,7 @@ const first=g=>[g.steps[0].label,g.steps[0].ticks];
   s.denyWrite();fixture.edit({ticks:18});await s.idle();
   assert.equal(s.raw,baseline);assert.match(fixture.nodes['storage-status'].textContent,/Autosave failed/);
   assert.deepEqual(first(fixture.graph('storage-export')),['Feed part',18]);
+  assert(fixture.exitGuarded());
   const unsupported=shared(), un=unsupported.open({protectedSave:false});
   un.edit({ticks:19});await unsupported.idle();assert.equal(unsupported.writes,0);
   assert.match(un.nodes['storage-status'].textContent,/unavailable/);
@@ -77,5 +94,5 @@ const first=g=>[g.steps[0].label,g.steps[0].ticks];
     tab.edit({ticks:20});await damaged.idle();assert.equal(damaged.raw,fail.raw);assert.equal(damaged.writes,0);
     assert.match(tab.nodes['storage-status'].textContent,/could not be read/);
   }
-  console.log('PASS: UI autosave, concurrent edits before notification, reopen, undo/redo, import, example, and storage failures (simulated DOM/storage).');
+  console.log('PASS: UI autosave, queued save and exit guard, concurrent edits before notification, reopen, undo/redo, import, example, and storage failures (simulated DOM/storage).');
 })().catch(e=>{console.error(e);process.exitCode=1;});

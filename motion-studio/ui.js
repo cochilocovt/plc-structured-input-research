@@ -18,21 +18,35 @@ function showStorage(message=''){
   $('storage-status').textContent=message;
   $('storage-warning').hidden=!message;
 }
+let savedGraph=JSON.stringify(graph), savePending=false;
+const warnOnExit=e=>{e.preventDefault();e.returnValue=true;};
+function syncExitWarning(){
+  if(JSON.stringify(graph)===savedGraph)window.removeEventListener('beforeunload',warnOnExit);
+  else window.addEventListener('beforeunload',warnOnExit);
+}
 const conflict='The browser’s saved graph changed in another tab. This tab will not overwrite it.';
 const failed='Autosave failed. This tab’s changes are not saved in the browser.';
-function persist(){
+async function persist(){
+  syncExitWarning();
   if(savedRaw===undefined){showStorage(storageMessage);return;}
   const locks=window.navigator.locks;
   if(!locks){showStorage('Protected autosave is unavailable in this browser context.');return;}
-  const snapshot=JSON.stringify(graph);
-  // Compare and write while holding one origin-wide lock. A storage event alone
-  // does not serialize edits from tabs that save before receiving that event.
-  locks.request(key,()=>{
-    if(localStorage.getItem(key)!==savedRaw){showStorage(conflict);return;}
-    if(snapshot!==savedRaw)localStorage.setItem(key,snapshot);
-    savedRaw=snapshot;
-    showStorage();
-  }).catch(()=>showStorage(failed));
+  if(savePending)return;
+  savePending=true;
+  showStorage('Saving to this browser…');
+  // Use the latest applied graph when the lock is granted, not intermediate
+  // snapshots from several rapid Apply actions on the same tab.
+  try{
+    await locks.request(key,()=>{
+      savePending=false;
+      if(localStorage.getItem(key)!==savedRaw){showStorage(conflict);return;}
+      const snapshot=JSON.stringify(graph);
+      if(snapshot!==savedGraph){localStorage.setItem(key,snapshot);savedRaw=snapshot;}
+      savedGraph=snapshot;
+      syncExitWarning();
+      showStorage();
+    });
+  }catch{savePending=false;showStorage(failed);}
 }
 window.addEventListener('storage',e=>{
   if((e.key!==key&&e.key!==null)||savedRaw===undefined)return;
