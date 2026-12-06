@@ -7,6 +7,7 @@ From the repository root. Motion Studio needs a browser and no build step; Node 
 ```sh
 node motion-studio/test.js
 node motion-studio/native-validation/check.js
+node motion-studio/native-validation/recovery.test.js
 node motion-studio/native-validation/rockwell/test.js
 node motion-studio/native-validation/keyence/test.js
 # Separate historical experiment; Python 3.10+ and a C compiler named cc
@@ -79,7 +80,18 @@ Set `PartSeen` to an external pulse (no linked output). Pulse positions below ar
 | Normal and fault, reset, new Start | 7 | Both sample the pulse in `S02` and complete on scan 7. |
 | Fault, reset, new Start | 10 | A fresh edge on the deadline wins; completes on scan 10. |
 
-The five cases ran through the local graph, neutral ladder, and emitted ST subset reader with no disagreement. Changing only the pulse scan left generated ST identical. No browser or vendor simulator ran for these cases. The missed pulse is a replay-timing outcome after a successful restart, not a failed restart. An improvement should show accepted Start and the pulse's sampled state together. Any future per-cycle scheduling must be explicit, keep old graphs' absolute pulses unchanged, and leave generated logic unaffected. Add a separate late-step interruption case before claiming that recovery was tested after feedback was consumed.
+The five cases ran through the local graph, neutral ladder, and emitted ST subset reader with no disagreement. Changing only the pulse scan left generated ST identical. No browser or vendor simulator ran for these cases. The missed pulse is a replay-timing outcome after a successful restart, not a failed restart. An improvement should show accepted Start and the pulse's sampled state together. Any future per-cycle scheduling must be explicit, keep old graphs' absolute pulses unchanged, and leave generated logic unaffected. The separate [late-step case](#late-step-interruption-after-feedback-was-consumed) tests restart after feedback was consumed.
+
+## Late-step interruption after feedback was consumed
+
+Run `node motion-studio/native-validation/recovery.test.js`. The [explicit scan vectors](../motion-studio/native-validation/recovery.test.js) use the built-in 100 ms example, not the UI's first-active-step Trip preset. Both feedbacks have been consumed when the trace enters Release on scan 7. Trip beats Reset and Start on scan 8; Reset returns to Idle on scan 9. Held Start does not restart on scan 10, but the new edge on scan 12 does.
+
+| Replay after restart | Expected result |
+|---|---|
+| Fresh `InspectDone` after a sampled low | Advances on scan 21 and completes on scan 24. |
+| `InspectDone` stays high | Remains in Inspect, faults on scan 25, both outputs off. |
+
+49 independently specified observations (step, age and outputs) matched the graph evaluator, neutral rung interpreter and local emitted-ST reader in 147 comparisons. Removing the fresh-edge check from emitted ST makes the counterexample fail on scan 19. The logic baseline was `21794d38049c29c7d8acbe4fac920d1c65fdf307`; the case was reproduced in an offline JavaScript runtime. This adds no browser scenario and makes no claim about native PLC import, startup behavior or physical restart.
 
 ## Release gates
 
@@ -99,6 +111,7 @@ GitHub is the source and documentation record. The private browser package consi
 | Trip beats Reset; held Start does not restart; fresh Start does | [Local regression](../motion-studio/test.js) and `trip-reset-held-start` |
 | Valid fresh feedback wins on the deadline; stale or missing feedback faults | [Frozen fixtures](../motion-studio/native-validation/fixtures.json): `deadline-edge`, `stale-high`, `missing-ack` |
 | One transition per scan; outputs use the committed step; an unused coil stays off | `early-edge` and `deadline-edge`, including LampA repeated in two non-consecutive steps |
+| Late restart requires fresh feedback after both acknowledgements were consumed | [Late-step recovery fixture](../motion-studio/native-validation/recovery.test.js), offline only |
 | Replay interrupts an active step even for the shortest valid cycle | [Replay regression](../motion-studio/test.js) covers a one-scan hold, early linked feedback, and separate Trip, Reset and fresh Start scans. |
 | Simulation never invents feedback from the active step | Delete Belt or Inspect Lamp in [scenario tests](../motion-studio/test.js); check missing command, response delay, and external pulse |
 | Simulation changes do not alter code generation; legacy import stays explicit | [Regression](../motion-studio/test.js) compares compiled rungs with/without feedback and tests v1 migration |
