@@ -18,7 +18,7 @@ for(const change of [
 assert.equal(M.simulate(demo,'normal').trace.at(-1).step,'Idle');
 for(const scenario of ['stale','missing','trip']){
   const x=M.simulate(demo,scenario,'PartPresent').trace.at(-1);
-  assert.equal(x.step,'Fault');assert.equal(x.Belt,false);assert.equal(x.InspectLamp,false);
+  assert.equal(x.step,'Fault');assert.equal(x.outputs.Belt,false);assert.equal(x.outputs.InspectLamp,false);
 }
 assert.equal(M.simulate(demo,'reset').trace.at(-1).step,'Idle');
 
@@ -60,7 +60,7 @@ assert.equal(apply(quick,[{Start:true},{}]).at(-1).step,'Fault');
 const silent=structuredClone(demo);
 silent.sensors=[];silent.feedback=[];silent.tracks=['Check'];
 silent.steps=[{id:'S04',label:'Hold',on:[],wait:'time',ticks:1}];
-assert.equal(M.simulate(silent,'normal').trace[0].Check,false);
+assert.equal(M.simulate(silent,'normal').trace[0].outputs.Check,false);
 assert.equal(M.simulate(silent,'normal').trace[1].step,'Idle');
 const custom=structuredClone(demo);custom.tracks.push('ClampLamp');custom.sensors.push('FixtureReady');
 custom.steps[0].on=['ClampLamp'];custom.steps[0].wait='FixtureReady';
@@ -68,7 +68,7 @@ assert.match(M.simulate(custom,'normal').trace.at(-1).explanation,/no sensor res
 custom.feedback.push({sensor:'FixtureReady',source:null,scans:2});
 assert.equal(M.simulate(custom,'normal').outcome,'complete');
 assert.deepEqual(M.compile(custom),M.compile({...custom,feedback:[]})); // Replay setup never changes generated code.
-assert.equal(M.simulate(custom,'normal').trace[0].ClampLamp,true);
+assert.equal(M.simulate(custom,'normal').trace[0].outputs.ClampLamp,true);
 assert.equal(M.simulate(custom,'missing','FixtureReady').trace.at(-1).step,'Fault');
 
 const noBelt=structuredClone(demo);noBelt.steps[0].on=[];
@@ -93,6 +93,28 @@ const legacy=structuredClone(demo);delete legacy.feedback;legacy.schema='motion-
 assert.deepEqual(M.validate(legacy),demo);
 legacy.steps[0].label='Custom Feed';
 assert.deepEqual(M.validate(legacy).feedback,[]);
+
+// All six valid symbols used to collide with replay metadata.
+const collisionNames=['tick','ms','before','inputs','explanation','outputs'];
+const collisions={schema:demo.schema,tickMs:100,tracks:collisionNames,sensors:[],feedback:[],
+  steps:[{id:'S01',label:'Pulse',on:collisionNames,wait:'time',ticks:1}]};
+const frames=M.simulate(collisions,'normal').trace;
+assert.deepEqual(frames.map(x=>[x.tick,x.ms,x.before,x.step,x.explanation]),
+  [[0,100,'Idle','S01',null],[1,200,'S01','Idle',null]]);
+for(const [i,x] of frames.entries()){
+  assert.deepEqual(x.inputs,{Start:!i,Reset:false,Trip:false});
+  assert.deepEqual(x.outputs,Object.fromEntries(collisionNames.map(name=>[name,!i])));
+}
+assert.equal(M.traceCsv(collisions,frames),
+  'scan,ms,before,after,age,in_Start,in_Reset,in_Trip,out_tick,out_ms,out_before,out_inputs,out_explanation,out_outputs\n'+
+  '1,100,Idle,S01,0,1,0,0,1,1,1,1,1,1\n2,200,S01,Idle,0,0,0,0,0,0,0,0,0,0\n');
+const faultCollision=structuredClone(collisions);
+faultCollision.sensors=['Ack'];faultCollision.feedback=[{sensor:'Ack',source:'inputs',scans:1}];
+Object.assign(faultCollision.steps[0],{on:[],wait:'Ack',ticks:2});
+const stopped=M.simulate(faultCollision,'normal').trace.at(-1);
+assert.equal(stopped.before,'S01');
+assert.equal(stopped.outputs.inputs,false);
+assert.match(stopped.explanation,/inputs was never commanded on/);
 
 const vectors=Array.from({length:32},(_,i)=>Object.fromEntries(
   ['Start','Reset','Trip','PartPresent','InspectDone'].map((k,j)=>[k,Boolean(i&(1<<j))])

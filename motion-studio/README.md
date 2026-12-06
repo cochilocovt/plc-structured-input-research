@@ -13,6 +13,14 @@ A browser-based authoring and review tool for **digital, sequential motion chart
 
 No code editing is needed for the graph-first flow. **This is not an arbitrary ST-to-ladder translator.** Both forms are compiled from the same explicit sequence and scan rules. This avoids trying to infer a state machine or physical intent from general-purpose ST. Existing ST porting is a different workflow; it would need an allow-listed dialect parser, a source runtime profile, and equivalence tests before a ladder backend.
 
+## Move a graph to an updated copy
+
+1. In the old editor, **Apply** any step edits and **Save graph**. If different tabs show different work, export each version under a distinct name before refreshing or closing anything.
+2. Close the old editor tabs, then open the updated Site or extract the new ZIP into its own folder and open `motion-studio/index.html`. Do not assume the browser will carry autosave to the new location.
+3. If the destination already contains a graph you want to keep, export it before using **Open graph**. Open the intended source JSON; confirm the step names, rules, and scan counts, then save a fresh copy. Where browser autosave works, reopen to check the result. If the editor reports that autosave is unavailable, keep the verified JSON and reopen it manually next time.
+
+Use the graph JSON as the editable handoff. Regenerate ST, ladder and replay from the same verified graph. The lock used by newer releases cannot stop an older tab that does not use it.
+
 ## Semantics verified for this release
 
 - Graph: linear steps, 1–8 steps, 1–8 outputs and up to 8 feedback signals. The chart columns are not a scaled timeline. Slots are not physical axes or interpolated motion profiles.

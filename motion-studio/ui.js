@@ -2,9 +2,58 @@
 const M=window.Motion, $=id=>document.getElementById(id);
 const clone=x=>JSON.parse(JSON.stringify(x));
 const key='motion-studio/graph/v1';
-function loadGraph(){try{const x=localStorage.getItem(key);return x?M.validate(JSON.parse(x)):clone(M.demo);}catch{return clone(M.demo);}}
-function persist(){try{localStorage.setItem(key,JSON.stringify(graph));}catch{/* Export remains available. */}}
+let savedRaw, storageMessage='';
+function loadGraph(){
+  try{
+    savedRaw=localStorage.getItem(key);
+    return savedRaw===null?clone(M.demo):M.validate(JSON.parse(savedRaw));
+  }catch{
+    savedRaw=undefined;
+    storageMessage='The saved graph could not be read. Autosave is off in this tab.';
+    return clone(M.demo);
+  }
+}
 let graph=loadGraph(), selected=0, scan=0, running=null, replay, rungs, keyencePlan;
+function showStorage(message=''){
+  $('storage-status').textContent=message;
+  $('storage-warning').hidden=!message;
+}
+let savedGraph=JSON.stringify(graph), savePending=false;
+const warnOnExit=e=>{e.preventDefault();e.returnValue=true;};
+function syncExitWarning(){
+  if(JSON.stringify(graph)===savedGraph)window.removeEventListener('beforeunload',warnOnExit);
+  else window.addEventListener('beforeunload',warnOnExit);
+}
+const conflict='The browser’s saved graph changed in another tab. This tab will not overwrite it.';
+const failed='Autosave failed. This tab’s changes are not saved in the browser.';
+async function persist(){
+  syncExitWarning();
+  if(savedRaw===undefined){showStorage(storageMessage);return;}
+  const locks=window.navigator.locks;
+  if(!locks){showStorage('Protected autosave is unavailable in this browser context.');return;}
+  if(savePending)return;
+  savePending=true;
+  showStorage('Saving to this browser…');
+  // Use the latest applied graph when the lock is granted, not intermediate
+  // snapshots from several rapid Apply actions on the same tab.
+  try{
+    await locks.request(key,()=>{
+      savePending=false;
+      if(localStorage.getItem(key)!==savedRaw){showStorage(conflict);return;}
+      const snapshot=JSON.stringify(graph);
+      if(snapshot!==savedGraph){localStorage.setItem(key,snapshot);savedRaw=snapshot;}
+      savedGraph=snapshot;
+      syncExitWarning();
+      showStorage();
+    });
+  }catch{savePending=false;showStorage(failed);}
+}
+window.addEventListener('storage',e=>{
+  if((e.key!==key&&e.key!==null)||savedRaw===undefined)return;
+  try{
+    if(e.storageArea===localStorage&&localStorage.getItem(key)!==savedRaw)showStorage(conflict);
+  }catch{showStorage(failed);}
+});
 const history=[], future=[];
 const names=(t)=>t.replace(/([a-z0-9])([A-Z])/g,'$1 $2');
 const remember=()=>{history.push(clone(graph));if(history.length>48)history.shift();future.length=0;};
@@ -20,7 +69,7 @@ function action(label,pressed,cls,handler){
 function stop(){if(running!==null)clearInterval(running);running=null;$('play').textContent='Play';}
 function commit(change){
   const draft=clone(graph);
-  try{change(draft);const valid=M.validate(draft);if(JSON.stringify(valid)!==JSON.stringify(graph))remember();graph=valid;selected=Math.min(selected,graph.steps.length-1);refresh();}
+  try{change(draft);const valid=M.validate(draft);const changed=JSON.stringify(valid)!==JSON.stringify(graph);if(changed)remember();graph=valid;selected=Math.min(selected,graph.steps.length-1);refresh();if(changed)persist();}
   catch(e){$('message').textContent=e.message;}
 }
 function chart(){
@@ -107,7 +156,7 @@ function show(){
   $('scrub').value=scan;$('next').disabled=scan===replay.trace.length-1;
   const status=$('telemetry');status.replaceChildren();
   const values={'Scan':String(t.tick+1),'Elapsed':t.ms+' ms','State':graph.steps.find(x=>x.id===t.step)?.label??t.step,
-    'Outputs on':graph.tracks.filter(k=>t[k]).map(names).join(', ')||'None',
+    'Outputs on':graph.tracks.filter(k=>t.outputs[k]).map(names).join(', ')||'None',
     'High inputs':Object.keys(t.inputs).filter(x=>t.inputs[x]).join(', ')||'None'};
   for(const [k,v] of Object.entries(values)){
     const p=el('span',k+': ','pill');p.append(el('strong',v));status.append(p);
@@ -161,12 +210,12 @@ function refresh(){
     r.actions.forEach(a=>actions.append(el('code',r.coil?a.tag:a.tag+' ← '+M.literal(a.value),r.coil?'coil':'move')));
     graphic.append(paths,actions);row.append(graphic);target.append(row);
   });
-  refreshKeyence();resetReplay();persist();
+  refreshKeyence();resetReplay();
 }
 $('edit').onsubmit=e=>{e.preventDefault();commit(g=>{const s=g.steps[selected];s.label=$('name').value.trim();s.wait=$('wait').value;s.ticks=$('ticks').valueAsNumber;});};
 $('wait').onchange=()=>{$('ticks-label').textContent=$('wait').value==='time'?'Delay (scans)':'Timeout (scans)';};
 $('period').onchange=()=>commit(g=>g.tickMs=$('period').valueAsNumber);
-$('example').onclick=()=>{remember();graph=clone(M.demo);selected=0;$('scenario').value='normal';refresh();};
+$('example').onclick=()=>{remember();graph=clone(M.demo);selected=0;$('scenario').value='normal';refresh();persist();};
 $('add').onclick=()=>commit(g=>{
   let n=1;const id=()=>('S'+String(n).padStart(2,'0'));
   while(g.steps.some(s=>s.id===id()))n++;
@@ -180,8 +229,8 @@ $('scenario').onchange=resetReplay;$('fault-target').onchange=resetReplay;
 for(const [form,field,kind] of [['output-form','out-name','tracks'],['feedback-form','feedback-name','sensors']]){
   $(form).onsubmit=e=>{e.preventDefault();const k=$(field).value.trim();commit(g=>g[kind].push(k));if(graph[kind].includes(k))$(field).value='';};
 }
-$('undo').onclick=()=>{if(history.length){future.push(clone(graph));graph=history.pop();selected=Math.min(selected,graph.steps.length-1);refresh();}};
-$('redo').onclick=()=>{if(future.length){history.push(clone(graph));graph=future.pop();selected=Math.min(selected,graph.steps.length-1);refresh();}};
+$('undo').onclick=()=>{if(history.length){future.push(clone(graph));graph=history.pop();selected=Math.min(selected,graph.steps.length-1);refresh();persist();}};
+$('redo').onclick=()=>{if(future.length){history.push(clone(graph));graph=future.pop();selected=Math.min(selected,graph.steps.length-1);refresh();persist();}};
 $('scrub').oninput=()=>{stop();scan=Number($('scrub').value);show();};
 $('next').onclick=()=>{stop();scan=Math.min(scan+1,replay.trace.length-1);show();};
 $('play').onclick=()=>{
@@ -194,13 +243,8 @@ function download(name,text){
   const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
   const a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
-$('tracefile').onclick=()=>{
-  const keys=Object.keys(replay.trace[0].inputs);
-  const header=['scan','ms','before','after','age',...keys.map(k=>'in_'+k),...graph.tracks.map(k=>'out_'+k)];
-  const rows=replay.trace.map(x=>[x.tick+1,x.ms,x.before,x.step,x.age,...keys.map(k=>Number(x.inputs[k])),...graph.tracks.map(k=>Number(x[k]))]);
-  download('motion-replay.csv',[header,...rows].map(row=>row.join(',')).join('\n')+'\n');
-};
-$('save').onclick=()=>download('motion-graph.json',JSON.stringify(graph,null,2)+'\n');
+$('tracefile').onclick=()=>download('motion-replay.csv',M.traceCsv(graph,replay.trace));
+$('save').onclick=$('storage-export').onclick=()=>download('motion-graph.json',JSON.stringify(graph,null,2)+'\n');
 $('stfile').onclick=()=>download('motion-simulation.st',M.emitST(rungs));
 $('ldfile').onclick=()=>download('motion-neutral-rungs.json',JSON.stringify({schema:'neutral-rungs/v1',graph,rungs},null,2)+'\n');
 $('kvfile').onclick=()=>download('motion-kv-list.txt',keyencePlan.text);
@@ -213,8 +257,9 @@ $('file').onchange=async()=>{
   const f=$('file').files[0];if(!f)return;
   try{
     if(f.size>50000)throw Error('Graph file exceeds the 50 KB import limit.');
-    const loaded=M.validate(JSON.parse(await f.text()));remember();graph=loaded;selected=0;refresh();
+    const loaded=M.validate(JSON.parse(await f.text()));remember();graph=loaded;selected=0;refresh();persist();
   }catch(e){$('message').textContent='Import rejected: '+e.message;}
   finally{$('file').value='';}
 };
 refresh();
+showStorage(storageMessage || (!window.navigator.locks ? 'Protected autosave is unavailable in this browser context.' : ''));

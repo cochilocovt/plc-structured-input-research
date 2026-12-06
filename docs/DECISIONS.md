@@ -44,3 +44,13 @@ This reconstructs the material design, product, verification and delivery decisi
 ### D26. Inject replay Trip while the sequence is active
 
 **Kept.** The named Trip and recovery scenarios interrupt the first active pre-state. Recovery pulses Reset on the next scan and fresh Start on the one after that. The earlier fixed scan-3 trigger missed valid fast cycles or tripped in Idle after completion. Using an active-state trigger also covers quick sensor acknowledgements without predicting completion from the timer field. This changes synthetic inputs only; it does not change the controller contract or generated code. If custom schedules are introduced, explicitly report whether the requested event was reached.
+
+### D27. Preserve competing autosave versions (candidate)
+
+Keep the existing storage key, graph schema, and JSON file exchange. Opening or rendering must not write. Guard mutation saves with a same-origin [Web Lock](https://w3c.github.io/web-locks/) around comparison with the loaded raw snapshot and the write. If the saved snapshot differs, do not overwrite or silently merge it; keep the current graph exportable and warn before reload. If storage or locks are unavailable, show export-only recovery rather than falling back to an unguarded write. A storage event notifies stale tabs but is not itself a lock. This is not shared project storage and does not coordinate older builds that ignore the lock. Hold publication until real-browser acceptance.
+
+While save is queued, show **Saving to this browser…** and offer the graph download. Capture the latest applied graph at lock grant so repeated Apply actions do not queue stale intermediate graphs. Install a best-effort browser exit warning only while the applied graph differs from the last accepted local snapshot. A browser can suppress the exit prompt or terminate without saving; JSON remains the reliable handoff. No guarantee for fields that have not been applied.
+
+### D28. Separate replay outputs from fixed scan fields (candidate)
+
+Keep user-defined output bits in their own object in each replay row. Valid names such as `inputs` and `ms` previously collided with sampled values and timing. Preserve the editable graph schema, generated logic and CSV headers. Start the combined candidate from current main so the first-active-step Trip and late-step recovery tests are retained. Browser and Windows ZIP checks remain required before release.
