@@ -70,7 +70,7 @@ function action(label,pressed,cls,handler){
 function stop(){if(running!==null)clearInterval(running);running=null;$('play').textContent='Play';}
 function commit(change,onApplied=()=>{}){
   const draft=clone(graph);
-  try{change(draft);const valid=M.validate(draft);const changed=JSON.stringify(valid)!==JSON.stringify(graph);if(changed)remember();graph=valid;selected=Math.min(selected,graph.steps.length-1);onApplied();refresh();if(changed)persist();}
+  try{change(draft);const valid=M.validate(draft);const changed=JSON.stringify(valid)!==JSON.stringify(graph);if(changed){remember();graph=valid;}selected=Math.min(selected,graph.steps.length-1);onApplied();refresh();if(changed)persist();}
   catch(e){$('message').textContent=e.message;}
 }
 function chart(){
@@ -304,15 +304,27 @@ $('kvmapfile').onclick=()=>{
   download('motion-kv-device-map.csv',['symbol,device,type,role',...rows].join('\r\n')+'\r\n');
 };
 $('open').onclick=()=>{if(clearForProjectChange())$('file').click();};
+let importRequest=0;
 $('file').onchange=async()=>{
-  const f=$('file').files[0];if(!f)return;
+  const input=$('file'), f=input.files[0];if(!f)return;
+  // Capture this file before clearing the chooser, so it can be selected again.
+  input.value='';
+  const request=++importRequest, originalGraph=graph;
+  const stillCurrent=()=>{
+    if(request!==importRequest)return false;
+    if(graph===originalGraph)return true;
+    $('message').textContent='Import skipped because the applied graph changed while loading. Choose the file again to replace it.';
+    return false;
+  };
   try{
     if(!clearForProjectChange())return;
     if(f.size>50000)throw Error('Graph file exceeds the 50 KB import limit.');
-    const raw=await f.text();if(!clearForProjectChange())return;
+    const raw=await f.text();
+    if(!stillCurrent()||!clearForProjectChange())return;
     const loaded=M.validate(JSON.parse(raw));remember();graph=loaded;selected=0;refresh();persist();
-  }catch(e){$('message').textContent='Import rejected: '+e.message;}
-  finally{$('file').value='';}
+  }catch(e){
+    if(stillCurrent()&&clearForProjectChange())$('message').textContent='Import rejected: '+e.message;
+  }
 };
 refresh();
 showStorage(storageMessage || (!window.navigator.locks ? 'Protected autosave is unavailable in this browser context.' : ''));

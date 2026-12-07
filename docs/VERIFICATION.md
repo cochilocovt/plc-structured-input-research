@@ -103,6 +103,10 @@ Also test delayed save and early exit: hold the `motion-studio/graph/v1` Web Loc
 
 Exercise the combined candidate with a graph whose outputs are `tick`, `ms`, `before`, `inputs`, `explanation`, and `outputs`. When a stale tab attempts an edit, its graph must remain downloadable, a third tab must reopen the winning graph, and the winner’s CSV must retain scan times 100 and 200 ms and the output bits for both rows. Run this in a real browser even if the simulated regression passes.
 
+### Delayed imports
+
+The combined candidate keeps the latest file choice and does not replace a graph that changed after the read began. After a skipped import, the file can be selected again. A no-op Apply does not count as a graph change. The simulated UI test holds the file read while applying an edit, overlaps two reads in reverse completion order, checks a superseded read error, and introduces an unapplied draft during the read. Verify those outcomes on a disposable graph with controlled file reads in the browser, plus a normal import and retry using its actual file chooser. Reload and verify the applied winner. These checks do not change the graph format or generated logic.
+
 ### Mixed-version and offline ZIP cutover
 
 - **Same-origin upgrade rehearsal:** use a disposable browser profile and the exact previous and candidate assets on one localhost URL. Load old tab A, switch served assets without reloading A, then open candidate tab B. Apply **Feed from queue / 8** in B and verify a fresh reader sees it. Apply **Feed part / 12** in A. The older build can replace the browser snapshot; the candidate should warn and keep its own applied graph exportable. Read both downloaded graphs before closing either tab. This step demonstrates a limitation, not a protection claim. Repeat with older tabs closed first; the new build must retain its version through reload and reject a stale writer running the new build.

@@ -58,3 +58,7 @@ Keep user-defined output bits in their own object in each replay row. Valid name
 ### D29. Preserve unapplied step edits separately (candidate)
 
 Keep pending name, completion condition, and scan count by stable step ID, even while the chart is edited or reordered. Do not compile or autosave partial edits; show the applied/export boundary and an explicit discard action. Guard any pending fields on exit, and require resolution before project replacement or graph-wide history restores to avoid carrying drafts into reused IDs. Preserve keyboard focus after chart-cell redraws. Keep the scan count text while editing and validate whole scans on Apply so invalid partial input is not silently replaced. This branch still requires real-browser release checks.
+
+### D30. Keep newer edits and file choices ahead of delayed imports (candidate)
+
+Capture the applied graph revision and a request number before reading a chosen file. A newer file choice supersedes older reads and their errors. An applied graph change or unresolved draft blocks replacement, so a slow read cannot silently wipe either. A no-op Apply leaves the revision unchanged. Clear the chooser after copying its File reference so the same file can be selected again. Browser acceptance remains open.

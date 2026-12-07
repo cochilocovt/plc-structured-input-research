@@ -39,7 +39,8 @@ function shared(initial=null){
         edit({label,ticks}){if(label!==undefined)nodes.name.value=label;if(ticks!==undefined)nodes.ticks.value=ticks;fire('edit','onsubmit');},
         csv(){fire('tracefile');return downloads['motion-replay.csv'];},
         graph(id='save'){fire(id);return JSON.parse(downloads['motion-graph.json']);},
-        async import(raw){nodes.file.files=[{size:raw.length,text:async()=>raw}];await fire('file','onchange');}
+        import(raw){return this.pick({size:raw.length,text:async()=>raw});},
+        pick(file){nodes.file.files=[file];nodes.file.value='selected';return fire('file','onchange');}
       };
       return tab;
     }
@@ -137,5 +138,38 @@ const first=g=>[g.steps[0].label,g.steps[0].ticks];
   assert.deepEqual([saved.steps[1].label,saved.steps[1].wait,saved.steps[1].ticks],['Feed from queue','time',12]);
   assert(!saved.steps[1].on.includes('Belt'));assert(!draft.exitGuarded());
   console.log('PASS: pending step fields survive output toggles and reordering; applied exports, focus, invalid input, and explicit discard.');
+  const racing=shared(), tab=racing.open();
+  const withTimeout=ticks=>{const g=tab.graph();g.steps[0].ticks=ticks;return JSON.stringify(g);};
+  const paused=(value, fail=false)=>{
+    let finish;const read=new Promise((resolve,reject)=>{finish=()=>fail?reject(Error('stale read failure')):resolve(value);});
+    return {finish,file:{size:value.length,text:()=>read}};
+  };
+  const firstRead=paused(withTimeout(20)), canceled=tab.pick(firstRead.file);
+  assert.equal(tab.nodes.file.value,'');
+  tab.edit({ticks:12});await racing.idle();firstRead.finish();await canceled;
+  assert.equal(JSON.parse(racing.raw).steps[0].ticks,12);
+  assert.match(tab.nodes.message.textContent,/Import skipped/);
+
+  const older=paused(withTimeout(20)), newer=paused(withTimeout(40));
+  const oldRun=tab.pick(older.file), newRun=tab.pick(newer.file);
+  newer.finish();await newRun;older.finish();await oldRun;await racing.idle();
+  assert.equal(tab.graph().steps[0].ticks,40);
+  assert.equal(JSON.parse(racing.raw).steps[0].ticks,40);
+
+  const failure=paused(withTimeout(20),true), failedRun=tab.pick(failure.file);
+  await tab.import(withTimeout(30));failure.finish();await failedRun;await racing.idle();
+  assert.equal(tab.nodes.message.textContent,'');assert.equal(tab.graph().steps[0].ticks,30);
+
+  const same=paused(withTimeout(20)), sameRun=tab.pick(same.file);
+  tab.edit({ticks:30});same.finish();await sameRun;await racing.idle();
+  assert.equal(JSON.parse(racing.raw).steps[0].ticks,20); // A no-op Apply does not cancel the read.
+  const draftRead=paused(withTimeout(40)), draftRun=tab.pick(draftRead.file);
+  tab.nodes.ticks.value='25';tab.fire('ticks','oninput');
+  draftRead.finish();await draftRun;
+  assert.equal(tab.nodes.ticks.value,'25');assert.equal(tab.graph().steps[0].ticks,20);
+  assert.match(tab.nodes.message.textContent,/Apply or discard/);
+  tab.fire('discard-step');await tab.pick(draftRead.file);await racing.idle();
+  assert.equal(JSON.parse(racing.raw).steps[0].ticks,40); // The same file can be chosen again.
+  console.log('PASS: delayed import preserves newer applied edits, ignores older reads/errors, protects drafts, and supports retry.');
   console.log('PASS: UI autosave, queued save and exit guard, concurrent edits before notification, reopen, undo/redo, import, example, and storage failures (simulated DOM/storage).');
 })().catch(e=>{console.error(e);process.exitCode=1;});
