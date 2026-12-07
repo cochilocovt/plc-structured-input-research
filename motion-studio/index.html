@@ -15,13 +15,14 @@
 <div class="scroll"><table id="chart" aria-label="Motion graph"></table></div>
 <form class="form" id="edit"><label>Step name<input id="name" maxlength="32" required></label>
 <label>Complete when<select id="wait"><option value="time">After a delay</option><option value="PartPresent">Part present rises</option><option value="InspectDone">Inspection done rises</option></select></label>
-<label><span id="ticks-label">Delay (scans)</span><input id="ticks" type="number" min="1" max="100" required></label>
-<div class="controls"><button class="primary" type="submit">Apply</button><button type="button" id="left" aria-label="Move step left">←</button><button type="button" id="right" aria-label="Move step right">→</button><button type="button" id="remove">Remove</button></div></form>
+<label><span id="ticks-label">Delay (scans)</span><input id="ticks" type="text" inputmode="numeric" maxlength="6" required aria-describedby="draft-status"></label>
+<div class="controls"><button class="primary" type="submit">Apply</button><button type="button" id="discard-step" hidden>Discard step edits</button><button type="button" id="left" aria-label="Move step left">←</button><button type="button" id="right" aria-label="Move step right">→</button><button type="button" id="remove">Remove</button></div></form>
 <details><summary>Configure signals</summary><p class="meta">Use symbolic names, not device addresses. Start, Reset and Trip are built in. Remove signals once no step uses them.</p>
 <div class="signals"><div><h3>Outputs</h3><div class="sig-list" id="output-signals"></div>
 <form class="sig-form" id="output-form"><label>Output name<input id="out-name" maxlength="24" required placeholder="ClampLamp"></label><button>Add output</button></form></div>
 <div><h3>Feedback</h3><div class="sig-list" id="feedback-signals"></div>
 <form class="sig-form" id="feedback-form"><label>Feedback name<input id="feedback-name" maxlength="24" required placeholder="FixtureReady"></label><button>Add feedback</button></form></div></div></details>
+<p id="draft-status" role="status"></p>
 <p id="message" role="status"></p>
 <div id="storage-warning" hidden><p id="storage-status" role="status"></p><button id="storage-export" type="button">Download this tab’s graph</button><p>Download before reloading or closing this tab.</p></div></section>
 <section><div class="bar"><div><h2>2. Replay a cycle</h2><p class="meta">Replay the commands and the sensor responses you configured.</p></div>

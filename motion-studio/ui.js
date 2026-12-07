@@ -19,9 +19,10 @@ function showStorage(message=''){
   $('storage-warning').hidden=!message;
 }
 let savedGraph=JSON.stringify(graph), savePending=false;
+const stepDrafts=new Map();
 const warnOnExit=e=>{e.preventDefault();e.returnValue=true;};
 function syncExitWarning(){
-  if(JSON.stringify(graph)===savedGraph)window.removeEventListener('beforeunload',warnOnExit);
+  if(!stepDrafts.size&&JSON.stringify(graph)===savedGraph)window.removeEventListener('beforeunload',warnOnExit);
   else window.addEventListener('beforeunload',warnOnExit);
 }
 const conflict='The browser’s saved graph changed in another tab. This tab will not overwrite it.';
@@ -67,9 +68,9 @@ function action(label,pressed,cls,handler){
   const b=el('button',label,cls);b.type='button';b.setAttribute('aria-pressed',String(pressed));b.onclick=handler;return b;
 }
 function stop(){if(running!==null)clearInterval(running);running=null;$('play').textContent='Play';}
-function commit(change){
+function commit(change,onApplied=()=>{}){
   const draft=clone(graph);
-  try{change(draft);const valid=M.validate(draft);const changed=JSON.stringify(valid)!==JSON.stringify(graph);if(changed)remember();graph=valid;selected=Math.min(selected,graph.steps.length-1);refresh();if(changed)persist();}
+  try{change(draft);const valid=M.validate(draft);const changed=JSON.stringify(valid)!==JSON.stringify(graph);if(changed)remember();graph=valid;selected=Math.min(selected,graph.steps.length-1);onApplied();refresh();if(changed)persist();}
   catch(e){$('message').textContent=e.message;}
 }
 function chart(){
@@ -86,9 +87,12 @@ function chart(){
     const row=el('tr'),th=el('th',names(t));th.scope='row';row.append(th);
     graph.steps.forEach((s,i)=>{
       const on=s.on.includes(t),td=el('td');td.dataset.step=s.id;
-      const b=action(on?'ON':'OFF',on,'bit',()=>commit(g=>{
-        const cell=g.steps[i];cell.on=on?cell.on.filter(k=>k!==t):[...cell.on,t];selected=i;
-      }));
+      const id='bit-'+s.id+'-'+t;
+      const b=action(on?'ON':'OFF',on,'bit',()=>{
+        commit(g=>{const cell=g.steps[i];cell.on=on?cell.on.filter(k=>k!==t):[...cell.on,t];selected=i;});
+        $(id)?.focus();
+      });
+      b.id=id;
       b.setAttribute('aria-label',s.label+' · '+names(t)+(on?' on':' off'));
       td.append(b);row.append(td);
     });
@@ -101,21 +105,51 @@ function chart(){
   });
   body.append(row);tbl.append(body);
 }
-function edit(){
+function syncDraftStatus(){
+  const count=stepDrafts.size, active=stepDrafts.has(graph.steps[selected].id);
+  const status=count?(count===1?'1 step has':count+' steps have')+' unapplied edits. Replay and exports use the applied graph.':'';
+  if($('draft-status').textContent!==status)$('draft-status').textContent=status;
+  $('discard-step').hidden=!active;
+  $('remove').disabled=graph.steps.length===1||active;
+  $('undo').disabled=!history.length||count>0;
+  $('redo').disabled=!future.length||count>0;
+  $('save').textContent=count?'Export applied graph':'Export graph';
+  syncExitWarning();
+}
+function captureDraft(){
   const s=graph.steps[selected];
-  $('period').value=graph.tickMs;$('name').value=s.label;
+  const draft={label:$('name').value,wait:$('wait').value,ticks:String($('ticks').value)};
+  if(draft.label===s.label&&draft.wait===s.wait&&draft.ticks===String(s.ticks))stepDrafts.delete(s.id);
+  else stepDrafts.set(s.id,draft);
+  $('ticks-label').textContent=draft.wait==='time'?'Delay (scans)':'Timeout (scans)';
+  syncDraftStatus();
+}
+function clearForProjectChange(){
+  if(!stepDrafts.size)return true;
+  $('message').textContent='Apply or discard the pending step edits before replacing this graph.';
+  return false;
+}
+function edit(){
+  const s=graph.steps[selected], shown=stepDrafts.get(s.id)??s;
+  $('period').value=graph.tickMs;$('name').value=shown.label;
   $('wait').replaceChildren(new Option('After a delay','time'),...graph.sensors.map(k=>new Option(names(k)+' rises',k)));
-  $('wait').value=s.wait;$('ticks').value=s.ticks;
-  $('ticks-label').textContent=s.wait==='time'?'Delay (scans)':'Timeout (scans)';
-  $('remove').disabled=graph.steps.length===1;$('add').disabled=graph.steps.length===8;
+  $('wait').value=shown.wait;$('ticks').value=String(shown.ticks);
+  $('ticks-label').textContent=shown.wait==='time'?'Delay (scans)':'Timeout (scans)';
+  $('add').disabled=graph.steps.length===8;
   $('left').disabled=selected===0;$('right').disabled=selected===graph.steps.length-1;
-  $('undo').disabled=!history.length;$('redo').disabled=!future.length;
+  syncDraftStatus();
   for(const [list,kind] of [['output-signals','tracks'],['feedback-signals','sensors']]){
     const target=$(list);target.replaceChildren();
     for(const k of graph[kind]){
       const b=el('button',k+' ×');b.type='button';b.setAttribute('aria-label','Remove '+k);
       b.disabled=(kind==='tracks'&&graph.tracks.length===1)||graph.steps.some(s=>kind==='tracks'?s.on.includes(k):s.wait===k);
-      b.onclick=()=>commit(g=>{g[kind]=g[kind].filter(x=>x!==k);g.feedback=g.feedback.filter(f=>f.sensor!==k&&f.source!==k);});
+      b.onclick=()=>{
+        if(kind==='sensors'&&Array.from(stepDrafts.values()).some(d=>d.wait===k)){
+          $('message').textContent='Apply or discard the step edit that uses '+k+' before removing this signal.';
+          return;
+        }
+        commit(g=>{g[kind]=g[kind].filter(x=>x!==k);g.feedback=g.feedback.filter(f=>f.sensor!==k&&f.source!==k);});
+      };
       target.append(b);
     }
   }
@@ -212,16 +246,33 @@ function refresh(){
   });
   refreshKeyence();resetReplay();
 }
-$('edit').onsubmit=e=>{e.preventDefault();commit(g=>{const s=g.steps[selected];s.label=$('name').value.trim();s.wait=$('wait').value;s.ticks=$('ticks').valueAsNumber;});};
-$('wait').onchange=()=>{$('ticks-label').textContent=$('wait').value==='time'?'Delay (scans)':'Timeout (scans)';};
+$('edit').onsubmit=e=>{
+  e.preventDefault();
+  captureDraft();
+  const id=graph.steps[selected].id, ticks=String($('ticks').value);
+  if(!/^[0-9]+$/.test(ticks)||Number(ticks)<1||Number(ticks)>100){
+    $('message').textContent='Choose a whole scan count from 1 to 100.';
+    $('ticks').focus();
+    return;
+  }
+  commit(g=>{const s=g.steps[selected];s.label=$('name').value.trim();s.wait=$('wait').value;s.ticks=Number(ticks);},()=>stepDrafts.delete(id));
+};
+$('name').oninput=$('ticks').oninput=$('wait').onchange=captureDraft;
+$('discard-step').onclick=()=>{
+  stepDrafts.delete(graph.steps[selected].id);
+  edit();$('message').textContent='Unapplied step edits discarded.';$('name').focus();
+};
 $('period').onchange=()=>commit(g=>g.tickMs=$('period').valueAsNumber);
-$('example').onclick=()=>{remember();graph=clone(M.demo);selected=0;$('scenario').value='normal';refresh();persist();};
+$('example').onclick=()=>{if(!clearForProjectChange())return;remember();graph=clone(M.demo);selected=0;$('scenario').value='normal';refresh();persist();};
 $('add').onclick=()=>commit(g=>{
   let n=1;const id=()=>('S'+String(n).padStart(2,'0'));
   while(g.steps.some(s=>s.id===id()))n++;
   g.steps.push({id:id(),label:'New step',on:[],wait:'time',ticks:3});selected=g.steps.length-1;
 });
-$('remove').onclick=()=>commit(g=>{g.steps.splice(selected,1);});
+$('remove').onclick=()=>{
+  if(stepDrafts.has(graph.steps[selected].id))return;
+  commit(g=>{g.steps.splice(selected,1);});
+};
 function move(by){commit(g=>{const to=selected+by;[g.steps[selected],g.steps[to]]=[g.steps[to],g.steps[selected]];selected=to;});}
 $('left').onclick=()=>move(-1);$('right').onclick=()=>move(1);
 $('replay-end').onclick=()=>{stop();scan=replay.trace.length-1;show();};
@@ -229,8 +280,8 @@ $('scenario').onchange=resetReplay;$('fault-target').onchange=resetReplay;
 for(const [form,field,kind] of [['output-form','out-name','tracks'],['feedback-form','feedback-name','sensors']]){
   $(form).onsubmit=e=>{e.preventDefault();const k=$(field).value.trim();commit(g=>g[kind].push(k));if(graph[kind].includes(k))$(field).value='';};
 }
-$('undo').onclick=()=>{if(history.length){future.push(clone(graph));graph=history.pop();selected=Math.min(selected,graph.steps.length-1);refresh();persist();}};
-$('redo').onclick=()=>{if(future.length){history.push(clone(graph));graph=future.pop();selected=Math.min(selected,graph.steps.length-1);refresh();persist();}};
+$('undo').onclick=()=>{if(stepDrafts.size)return;if(history.length){future.push(clone(graph));graph=history.pop();selected=Math.min(selected,graph.steps.length-1);refresh();persist();}};
+$('redo').onclick=()=>{if(stepDrafts.size)return;if(future.length){history.push(clone(graph));graph=future.pop();selected=Math.min(selected,graph.steps.length-1);refresh();persist();}};
 $('scrub').oninput=()=>{stop();scan=Number($('scrub').value);show();};
 $('next').onclick=()=>{stop();scan=Math.min(scan+1,replay.trace.length-1);show();};
 $('play').onclick=()=>{
@@ -252,12 +303,14 @@ $('kvmapfile').onclick=()=>{
   const rows=keyencePlan.tags.map(({symbol,device,type,role})=>[symbol,device,type,role].join(','));
   download('motion-kv-device-map.csv',['symbol,device,type,role',...rows].join('\r\n')+'\r\n');
 };
-$('open').onclick=()=>$('file').click();
+$('open').onclick=()=>{if(clearForProjectChange())$('file').click();};
 $('file').onchange=async()=>{
   const f=$('file').files[0];if(!f)return;
   try{
+    if(!clearForProjectChange())return;
     if(f.size>50000)throw Error('Graph file exceeds the 50 KB import limit.');
-    const loaded=M.validate(JSON.parse(await f.text()));remember();graph=loaded;selected=0;refresh();persist();
+    const raw=await f.text();if(!clearForProjectChange())return;
+    const loaded=M.validate(JSON.parse(raw));remember();graph=loaded;selected=0;refresh();persist();
   }catch(e){$('message').textContent='Import rejected: '+e.message;}
   finally{$('file').value='';}
 };

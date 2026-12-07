@@ -15,11 +15,13 @@ function shared(initial=null){
     hold(){let release;const gate=new Promise(r=>{release=r;});queue=queue.then(()=>gate);return release;},
     async idle(){await queue;await Promise.resolve();await Promise.resolve();},
     open({protectedSave=true, rejectRead=false}={}){
-      const nodes={}, events={}, downloads={};
-      const el=()=>({textContent:'',value:'',hidden:false,dataset:{},selectedOptions:[],classList:{toggle(){}},prepend(){},append(){},replaceChildren(){},querySelector(){return {};},querySelectorAll(){return [];},setAttribute(){},click(){
+      const nodes={}, events={}, downloads={};let focused;
+      const el=()=>({textContent:'',value:'',hidden:false,dataset:{},selectedOptions:[],classList:{toggle(){}},children:[],prepend(...items){this.children.unshift(...items);},append(...items){this.children.push(...items);},
+        replaceChildren(...items){this.children=items;},focus(){focused=this;},querySelector(){return {};},querySelectorAll(){return [];},setAttribute(){},click(){
         if(this.download)downloads[this.download]=this.href;
       },get valueAsNumber(){return Number(this.value);}});
-      const document={getElementById(id){return nodes[id]??=el();},createElement:el};
+      const find=(node,id)=>node.id===id?node:node.children.map(n=>find(n,id)).find(Boolean);
+      const document={getElementById(id){return id.startsWith('bit-')?find(nodes.chart,id):nodes[id]??=el();},createElement:el};
       document.getElementById('scenario').value='normal';
       const localStorage={
         getItem(k){assert.equal(k,key);if(rejectRead)throw Error('Unavailable');return raw;},
@@ -33,7 +35,7 @@ function shared(initial=null){
       vm.runInContext("window=globalThis; Object.assign(window, browserShim);",context);
       ['core','keyence','ui'].forEach(n=>vm.runInContext(src[n],context,{filename:n+'.js'}));
       const fire=(id,action='onclick')=>nodes[id][action]({preventDefault(){}});
-      const tab={nodes,window,fire,exitGuarded:()=>typeof events.beforeunload==='function',storageEvent:()=>events.storage({key,storageArea:localStorage}),
+      const tab={nodes,window,fire,focused:()=>focused,cell:id=>document.getElementById(id),exitGuarded:()=>typeof events.beforeunload==='function',storageEvent:()=>events.storage({key,storageArea:localStorage}),
         edit({label,ticks}){if(label!==undefined)nodes.name.value=label;if(ticks!==undefined)nodes.ticks.value=ticks;fire('edit','onsubmit');},
         csv(){fire('tracefile');return downloads['motion-replay.csv'];},
         graph(id='save'){fire(id);return JSON.parse(downloads['motion-graph.json']);},
@@ -109,5 +111,31 @@ const first=g=>[g.steps[0].label,g.steps[0].ticks];
     'scan,ms,before,after,age,in_Start,in_Reset,in_Trip,out_tick,out_ms,out_before,out_inputs,out_explanation,out_outputs\n'+
     '1,100,Idle,S01,0,1,0,0,1,1,1,1,1,1\n2,200,S01,Idle,0,0,0,0,0,0,0,0,0,0\n');
   console.log('PASS: combined autosave and replay fixture preserves the winning graph, losing tab export, and CSV metadata/output bits.');
+  const pending=shared(), draft=pending.open();
+  const set=(id,value,kind='oninput')=>{draft.nodes[id].value=value;draft.fire(id,kind);};
+  set('name','Feed from queue');set('wait','time','onchange');set('ticks','12');
+  assert(draft.exitGuarded());
+  assert.match(draft.nodes['draft-status'].textContent,/1 step has unapplied edits/);
+  assert.deepEqual(first(draft.graph()),['Feed part',8]);
+  const originalCell=draft.cell('bit-S01-Belt');originalCell.onclick();
+  assert.notEqual(draft.cell('bit-S01-Belt'),originalCell);
+  assert.equal(draft.focused(),draft.cell('bit-S01-Belt'));
+  assert.equal(draft.nodes.name.value,'Feed from queue');assert.equal(draft.nodes.ticks.value,'12');
+  await pending.idle();assert.deepEqual(first(JSON.parse(pending.raw)),['Feed part',8]);
+  draft.fire('right');
+  draft.cell('bit-S02-Belt').onclick();
+  set('ticks','101');draft.fire('edit','onsubmit');
+  assert.match(draft.nodes.message.textContent,/from 1 to 100/);assert.equal(draft.nodes.ticks.value,'101');
+  await draft.import(JSON.stringify(graph));
+  assert.match(draft.nodes.message.textContent,/Apply or discard/);assert.equal(draft.nodes.ticks.value,'101');
+  draft.fire('discard-step');
+  draft.cell('bit-S01-InspectLamp').onclick();
+  assert.equal(draft.nodes.name.value,'Feed from queue');assert.equal(draft.nodes.ticks.value,'12');
+  draft.fire('edit','onsubmit');await pending.idle();
+  const saved=JSON.parse(pending.raw);
+  assert.equal(saved.steps[1].id,'S01');
+  assert.deepEqual([saved.steps[1].label,saved.steps[1].wait,saved.steps[1].ticks],['Feed from queue','time',12]);
+  assert(!saved.steps[1].on.includes('Belt'));assert(!draft.exitGuarded());
+  console.log('PASS: pending step fields survive output toggles and reordering; applied exports, focus, invalid input, and explicit discard.');
   console.log('PASS: UI autosave, queued save and exit guard, concurrent edits before notification, reopen, undo/redo, import, example, and storage failures (simulated DOM/storage).');
 })().catch(e=>{console.error(e);process.exitCode=1;});
