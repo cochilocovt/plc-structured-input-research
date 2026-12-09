@@ -45,6 +45,12 @@ Use one sanitized cycle before designing an importer. Keep the sheet, row and co
 
 Deliver one reviewed graph for the same cycle and a short list of workbook meanings it cannot represent. Compare authoring and review time and count the clarifications the same engineer needed. No VEEMAP workbook has been inspected for Motion Studio; do not claim compatibility before this check.
 
+## Replay check: feedback on the entry scan
+
+In the synthetic two-step regression, S01 holds one scan and S02 waits three scans for a fresh ClampOK edge. With ClampOK high only on scan 2, the CSV shows S01 → S02 and the input high; the old step was still in charge of transitions on that scan. Replay faults on scan 5 and explains that S02 first checked the input on scan 3. With only the pulse moved to scan 3 it completes on scan 3, with identical generated ST. Verify both in the actual browser and check the downloaded CSV's before/after fields before release.
+
+During workbook mapping, have mechanical and controls reviewers distinguish “still in position” from “new acknowledgement.” A held level is not the current fresh-edge predicate; record the mismatch rather than silently choosing. In a later native Rockwell check, keep ClampOK high across entry from an earlier active step, then sample low and a fresh rise. Require the rise on the raw input, not a rising combined step-and-input contact. This supplements the frozen native baseline; no new vendor run is implied.
+
 ## Acceptance case for a future target-specific ST export
 
 The current ST download is a review body, not a buildable vendor project. For an identifier check, make a one-step graph with a 100 ms scan, no sensors, a two-scan time wait, and all three outputs `To`, `Do`, and `Exit` on. From idle, pulse Start on the first scan. The graph, neutral ladder and local ST reader agree (all three outputs on for the first two scans, off on the third), and the body emits those assignment targets verbatim. CODESYS documents [identifier rules](https://content.helpme-codesys.com/en/CODESYS%20Development%20System/_cds_rules.html), [`TO` and `DO` in FOR](https://content.helpme-codesys.com/en/CODESYS%20Development%20System/_cds_st_instruction_for.html) and [`EXIT`](https://content.helpme-codesys.com/en/CODESYS%20Development%20System/_cds_st_instruction_exit.html). No CODESYS build was run.

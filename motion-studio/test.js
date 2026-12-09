@@ -164,3 +164,37 @@ assert.equal(seen.size,196);
 assert.equal(transitions,6272);
 console.log('PASS: 6,272 transitions across all 196 reachable demo states; missing commands, delay boundary, stale signal, external pulse, and v1 migration.');
 console.log('PASS: 33,824 bounded scan comparisons, five scenarios, fault-priority/restart/deadline tests, custom signal checks and malformed imports.');
+
+{
+  const graph = scans => ({
+    schema:'motion-studio/v2',tickMs:100,tracks:['Clamp'],sensors:['ClampOK'],
+    feedback:[{sensor:'ClampOK',source:null,scans}],
+    steps:[
+      {id:'S01',label:'Command clamp',on:['Clamp'],wait:'time',ticks:1},
+      {id:'S02',label:'Wait for clamp',on:['Clamp'],wait:'ClampOK',ticks:3}
+    ]
+  });
+  const onEntry=graph(2), firstCheck=graph(3);
+  const missed=M.simulate(onEntry,'normal'), received=M.simulate(firstCheck,'normal');
+  assert.equal(missed.outcome,'fault');
+  assert.equal(missed.trace.length,5);
+  assert.equal(missed.trace.at(-1).step,'Fault');
+  assert.match(missed.trace.at(-1).explanation,
+    /ClampOK rose on scan 2 while entering S02\. This step first checked the input on scan 3\./);
+  assert.equal(M.traceCsv(onEntry,missed.trace),
+    'scan,ms,before,after,age,in_Start,in_Reset,in_Trip,in_ClampOK,out_Clamp\n'+
+    '1,100,Idle,S01,0,1,0,0,0,1\n2,200,S01,S02,0,0,0,0,1,1\n'+
+    '3,300,S02,S02,1,0,0,0,0,1\n4,400,S02,S02,2,0,0,0,0,1\n5,500,S02,Fault,0,0,0,0,0,0\n');
+  assert.equal(received.outcome,'complete');
+  assert.equal(received.trace.length,3);
+  assert.equal(received.trace.at(-1).before,'S02');
+  assert.equal(received.trace.at(-1).inputs.ClampOK,true);
+  assert.equal(M.emitST(M.compile(onEntry)),M.emitST(M.compile(firstCheck)));
+  const restarted=M.simulate(graph(5),'reset');
+  assert.equal(restarted.outcome,'fault');
+  assert.equal(restarted.trace.length,8);
+  assert.match(restarted.trace.at(-1).explanation,/rose on scan 5 while entering S02/);
+  assert.match(M.simulate(graph(1),'normal').trace.at(-1).explanation,/did not arrive during the wait/);
+  assert.match(M.simulate(onEntry,'missing').trace.at(-1).explanation,/scenario forced it low/);
+  console.log('PASS: entry-scan feedback diagnostic, first eligible scan, restart, overrides and unchanged ST/CSV contract.');
+}

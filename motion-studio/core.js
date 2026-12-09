@@ -212,7 +212,18 @@
         else if(sensor===faultSensor&&scenario==='stale')why='The scenario held it high before this step.';
         else if(!linked)why='There is no sensor response or external pulse configured.';
         else if(i[sensor]&&prior[sensor])why='It was already high; the PLC must sample a low before another rise.';
-        else if(linked.source===null)why='The external pulse is set for scan '+linked.scans+'; it did not arrive during the wait.';
+        else if(linked.source===null) {
+          // Read the most recent entry, including entry after a simulated restart.
+          let entry;
+          for(let n=trace.length-1;n>=0;n--) {
+            const row=trace[n];
+            if(row.step===step.id && row.before!==step.id) {entry=row;break;}
+          }
+          why=entry && entry.tick+1===linked.scans && entry.inputs[sensor]
+            ? sensor+' rose on scan '+linked.scans+' while entering '+step.id+
+              '. This step first checked the input on scan '+(linked.scans+1)+'.'
+            : 'The external pulse is set for scan '+linked.scans+'; it did not arrive during the wait.';
+        }
         else if(!trace.some(x=>x.step===step.id&&x.outputs[linked.source])&&!before[linked.source])
           why=linked.source+' was never commanded on in this step.';
         else why=linked.source+' was on for '+onScans.get(linked.source)+' consecutive scan(s) at timeout; '+linked.scans+' required.';
